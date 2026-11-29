@@ -3,6 +3,7 @@
 #include "../../support/async_query.h"
 
 #include <cmeta/struct.h>
+#include <core/clock.h>
 
 #include <stddef.h>
 #include <stdint.h>
@@ -1095,22 +1096,27 @@ cleanup:
   return failed;
 }
 
-/* All operations below run on the same test owner and existing CFlow
- * scheduler. WAIT is armed once and resumed only after the real timer wake. */
+/* Drive actual native queries on a production delayed owner Scheduler.
+ * WAIT is armed once and resumed only after its real monotonic timer wake.
+ * No virtual clock or independent worker advances the driver. */
 typedef struct live_async_result {
   orm_async_result_t *operation;
   cflow_waitable waitable;
+  const void *owner;
   bool armed, woke, done;
 } live_async_result;
 
 static void live_async_wake(void *context) {
-  ((live_async_result *)context)->woke = true;
+  live_async_result *job = context;
+  if (job->owner != sync_thread_current_token()) abort();
+  job->woke = true;
 }
 
 static orm_status_t live_async_start(live_async_result *job,
     orm_connection_t *connection, const orm_async_config_t *config,
     const char *sql, int64_t parameter, orm_error_t *error) {
   orm_query_t *query = NULL;
+  job->owner = sync_thread_current_token();
   orm_status_t status = orm_raw(connection, orm_view(sql), &query, error);
   if (status == ORM_STATUS_OK)
     status = orm_query_bind(query, orm_i64(parameter), error);
@@ -1149,9 +1155,48 @@ static orm_status_t live_async_close(live_async_result *job,
   return status;
 }
 
-static void live_async_tick(cflow_scheduler *scheduler) {
-  (void)cflow_scheduler_advance(scheduler, 1u);
-  sleep_ms(1u);
+static bool live_async_owner_init(cflow_executor *executor,
+    cflow_scheduler *scheduler) {
+  if (!cflow_executor_owner_init_with_capacity(executor, 2u, NULL, NULL))
+    return false;
+  if (!cflow_scheduler_owner_bind_delayed(scheduler, executor, 2u, 2u)) {
+    cflow_executor_destroy(executor);
+    return false;
+  }
+  return true;
+}
+
+static bool live_async_runnable(const live_async_result *job) {
+  return job != NULL && job->operation != NULL && !job->done &&
+         (!job->armed || job->woke);
+}
+
+/* The existing two admitted result operations own at most two timers.
+ * Drain one bounded quantum, and sleep only when all remaining work is
+ * waiting. The deadline comes from the actual Scheduler, not a synthetic
+ * tick or a second polling queue. No sleeping inside a driver callback. */
+static bool live_async_drive(cflow_scheduler *scheduler,
+    const live_async_result *a, const live_async_result *b) {
+  (void)cflow_scheduler_run_until_idle(scheduler, 2u);
+  if (live_async_runnable(a) || live_async_runnable(b)) return true;
+  if ((!a || !a->operation || a->done) &&
+      (!b || !b->operation || b->done)) return true;
+  cflow_deadline next;
+  if (!cflow_scheduler_owner_next_deadline(scheduler, &next)) {
+    fprintf(stderr, "pending MySQL WAIT has no admitted owner deadline\n");
+    return false;
+  }
+  const uint64_t now = hrtime();
+  if (next.ns > now) {
+    const uint64_t ns = next.ns - now;
+    const uint64_t ms = ns / UINT64_C(1000000) +
+                        (ns % UINT64_C(1000000) != 0u);
+    /* This fixture configures a one-ms poll interval. */
+    if (ms > 1u) abort();
+    sleep_ms((uint32_t)ms);
+  }
+  (void)cflow_scheduler_run_until_idle(scheduler, 2u);
+  return true;
 }
 
 /* Observe the real server rather than treating initial TLS WAIT as proof
@@ -1178,14 +1223,17 @@ static int live_async_server_waiting(orm_connection_t *observer,
 static int live_async_wait_for_server(live_async_result *job,
     orm_connection_t *observer, const char *pattern,
     cflow_scheduler *scheduler, orm_error_t *error) {
-  for (unsigned tick = 0u; tick < 1000u; ++tick) {
+  const uint64_t until = cflow_scheduler_now(scheduler) + 1000u;
+  uint64_t next_probe = cflow_scheduler_now(scheduler);
+  while (cflow_scheduler_now(scheduler) < until) {
     if (live_async_progress(job, error) != ORM_STATUS_OK || job->done) break;
-    if (tick % 25u == 0u) {
+    if (cflow_scheduler_now(scheduler) >= next_probe) {
       bool waiting = false;
       if (live_async_server_waiting(observer, pattern, &waiting, error)) break;
       if (waiting) return 0;
+      next_probe = cflow_scheduler_now(scheduler) + 25u;
     }
-    live_async_tick(scheduler);
+    if (!live_async_drive(scheduler, job, NULL)) break;
   }
   fprintf(stderr, "MySQL server did not observe the dispatched delayed SELECT: %s\n",
           error->message);
@@ -1194,6 +1242,7 @@ static int live_async_wait_for_server(live_async_result *job,
 
 static int qualify_async_materialized(orm_connection_t *a,
     orm_connection_t *b, orm_error_t *error) {
+  cflow_executor executor = {0};
   cflow_scheduler scheduler = {0};
   live_async_result slow = {0}, fast = {0};
   orm_result_t *result = NULL;
@@ -1201,7 +1250,7 @@ static int qualify_async_materialized(orm_connection_t *a,
   const unsigned char expected[] = {0x00u, 0x7fu, 0xffu};
   const char *stage = "scheduler";
   int failed = 1;
-  if (!cflow_scheduler_test_init(&scheduler)) return 1;
+  if (!live_async_owner_init(&executor, &scheduler)) return 1;
   const orm_async_config_t config = {sizeof(config), &scheduler, 1u, 10000u};
   stage = "delayed SELECT dispatch";
   if (live_async_start(&slow, a, &config,
@@ -1212,10 +1261,11 @@ static int qualify_async_materialized(orm_connection_t *a,
   stage = "independent prepared query while server is sleeping";
   if (live_async_start(&fast, b, &config, sql, 1, error) != ORM_STATUS_OK)
     goto cleanup;
-  for (unsigned tick = 0u; tick < 2000u && !fast.done; ++tick) {
+  uint64_t until = cflow_scheduler_now(&scheduler) + 2000u;
+  while (cflow_scheduler_now(&scheduler) < until && !fast.done) {
     if (live_async_progress(&slow, error) != ORM_STATUS_OK || slow.done ||
-        live_async_progress(&fast, error) != ORM_STATUS_OK) goto cleanup;
-    live_async_tick(&scheduler);
+        live_async_progress(&fast, error) != ORM_STATUS_OK ||
+        !live_async_drive(&scheduler, &slow, &fast)) goto cleanup;
   }
   if (!fast.done || slow.done ||
       live_async_close(&fast, &result, error) != ORM_STATUS_OK || !result)
@@ -1243,9 +1293,10 @@ static int qualify_async_materialized(orm_connection_t *a,
       live_async_close(&slow, &result, error) != ORM_STATUS_OK || result != NULL ||
       live_async_start(&fast, a, &config, sql, 0, error) != ORM_STATUS_OK)
     goto cleanup;
-  for (unsigned tick = 0u; tick < 2000u && !fast.done; ++tick) {
-    if (live_async_progress(&fast, error) != ORM_STATUS_OK) goto cleanup;
-    live_async_tick(&scheduler);
+  until = cflow_scheduler_now(&scheduler) + 2000u;
+  while (cflow_scheduler_now(&scheduler) < until && !fast.done) {
+    if (live_async_progress(&fast, error) != ORM_STATUS_OK ||
+        !live_async_drive(&scheduler, &fast, NULL)) goto cleanup;
   }
   stage = "empty result metadata after cancellation";
   if (!fast.done || live_async_close(&fast, &result, error) != ORM_STATUS_OK ||
@@ -1254,7 +1305,7 @@ static int qualify_async_materialized(orm_connection_t *a,
       columns != 3u ||
       orm_result_column_name(result, 0u, &name, error) != ORM_STATUS_UNSUPPORTED)
     goto cleanup;
-  puts("MySQL async materialized: observed server WAIT, independent typed result, "
+  puts("MySQL production owner: observed server WAIT, independent typed result, "
        "cancel/drain, empty metadata and connection reuse");
   failed = 0;
 cleanup:
@@ -1266,7 +1317,15 @@ cleanup:
     failed = 1;
   if (slow.operation && live_async_close(&slow, NULL, &cleanup_error) != ORM_STATUS_OK)
     failed = 1;
+  /* Cancellation must retire every admitted timer and ready tombstone
+   * before the borrowed Executor and callback storage disappear. */
+  (void)cflow_scheduler_run_until_idle(&scheduler, 2u);
+  if (!cflow_scheduler_wait_idle(&scheduler)) {
+    fprintf(stderr, "MySQL async owner retained pending work after close\n");
+    failed = 1;
+  }
   cflow_scheduler_destroy(&scheduler);
+  cflow_executor_destroy(&executor);
   return failed;
 }
 
@@ -1274,30 +1333,35 @@ cleanup:
  * connection. This is not a retry or a claim of cancellation before effect. */
 static int qualify_async_deadline(orm_connection_t *a,
     orm_connection_t *b, orm_error_t *error) {
+  cflow_executor executor = {0};
   cflow_scheduler scheduler = {0};
   live_async_result slow = {0};
   orm_query_t *denied = NULL;
   orm_result_t *result = NULL;
   int failed = 1;
-  if (!cflow_scheduler_test_init(&scheduler)) return 1;
+  if (!live_async_owner_init(&executor, &scheduler)) return 1;
   const orm_async_config_t config = {sizeof(config), &scheduler, 1u, 1500u};
+  const uint64_t started = cflow_scheduler_now(&scheduler);
   if (live_async_start(&slow, a, &config,
           "SELECT SLEEP(?1) AS turbodb_m3c_timeout", 10, error) != ORM_STATUS_OK ||
       live_async_wait_for_server(&slow, b, "%turbodb_m3c_timeout%", &scheduler, error))
     goto cleanup;
 
   orm_status_t status = ORM_STATUS_OK;
-  for (unsigned tick = 0u; tick < 2000u && status == ORM_STATUS_OK && !slow.done;
-       ++tick) {
+  const uint64_t until = cflow_scheduler_now(&scheduler) + 2000u;
+  while (cflow_scheduler_now(&scheduler) < until &&
+         status == ORM_STATUS_OK && !slow.done) {
     status = live_async_progress(&slow, error);
-    if (status == ORM_STATUS_OK) live_async_tick(&scheduler);
+    if (status == ORM_STATUS_OK && !live_async_drive(&scheduler, &slow, NULL))
+      goto cleanup;
   }
   if (status != ORM_STATUS_CONNECTION_ERROR || slow.done ||
+      cflow_scheduler_now(&scheduler) - started < config.timeout_ticks ||
       strstr(error->message, "async query deadline expired") == NULL ||
       live_async_close(&slow, &result, error) != ORM_STATUS_OK || result != NULL ||
       orm_raw(a, orm_view("SELECT 1"), &denied, error) != ORM_STATUS_INVALID_STATE ||
       denied != NULL) goto cleanup;
-  puts("MySQL async materialized: dispatched deadline, no snapshot, quarantined connection");
+  puts("MySQL production owner: dispatched monotonic deadline, no snapshot, quarantined connection");
   failed = 0;
 cleanup:
   if (failed) fprintf(stderr, "MySQL async materialized deadline failed: %s\n", error->message);
@@ -1306,7 +1370,15 @@ cleanup:
   orm_error_t cleanup_error; orm_error_init(&cleanup_error);
   if (slow.operation && live_async_close(&slow, NULL, &cleanup_error) != ORM_STATUS_OK)
     failed = 1;
+  /* Cancellation must retire every admitted timer and ready tombstone
+   * before the borrowed Executor and callback storage disappear. */
+  (void)cflow_scheduler_run_until_idle(&scheduler, 2u);
+  if (!cflow_scheduler_wait_idle(&scheduler)) {
+    fprintf(stderr, "MySQL async owner retained pending work after close\n");
+    failed = 1;
+  }
   cflow_scheduler_destroy(&scheduler);
+  cflow_executor_destroy(&executor);
   return failed;
 }
 

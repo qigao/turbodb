@@ -55,8 +55,11 @@ PostgreSQL 使用 `PQsetnonblocking(1)`、`PQsendQueryParams`、`PQflush`、
 
 网络暂未就绪时返回携带 timer waitable 的 WAIT，CFlow scheduler 延迟唤醒后再检查。
 这是定时驱动的原生非阻塞 I/O，不是 socket readiness 注册；轮询间隔决定额外延迟与检查频率。
-Salts 的 test scheduler 使用虚拟时间。生产应用应提供与自身事件循环衔接、满足上述能力的
-单 owner scheduler，不应把虚拟时间当作墙上时钟。
+CMeta 0.1.12 提供正式的 `cflow_scheduler_owner_bind_delayed`：
+使用系统单调时钟、有界定时队列与既有 Owner Executor。宿主按有限 quantum
+推进 Scheduler，仅当所有操作等待且没有 ready 工作时依据
+`cflow_scheduler_owner_next_deadline` 等待；不使用虚拟 test scheduler
+作为生产时钟，不增加工作线程或另一套调度队列。
 
 ### SQLite 后台执行
 
@@ -103,7 +106,9 @@ Linux x64 CI 在现有 SDK job 中使用 runner 自带 MySQL、回环地址和�
 TLS 的专用测试数据库，执行已有 `orm_mysql_driver_live` CTest。动态异步
 用例通过独立会话的 PROCESSLIST 证明慢 SELECT 已在服务器等待，然后推进
 另一个真实预处理查询，验证类型、NULL/BLOB、列名、取消后连接复用、空结果
-列数及真实超时的连接隔离。测试调度器仅用于此 E2E；不是生产 owner 实现。
+列数及真实超时的连接隔离。动态异步用例直接使用 CMeta 0.1.12 正式
+delayed owner scheduler（非虚拟时钟），验证回调线程归属、实际单调时钟
+deadline、关闭后定时任务全部回收；仍复用原有测试与 CI 任务。
 其他平台只声明其实际执行的常规测试与编译资格。
 
 ## 所有权、背压与关闭
