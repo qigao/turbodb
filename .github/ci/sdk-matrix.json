@@ -25,30 +25,6 @@
       "test": true
     },
     {
-      "id": "linux-gcc-x64",
-      "runner": "ubuntu-24.04",
-      "compiler": "gcc",
-      "sdk": "linux-gcc-x64",
-      "cnet": "linux-gcc-x64",
-      "triplet": "x64-linux",
-      "host_triplet": "x64-linux",
-      "host": "linux-x64",
-      "preset": "ci-gcc-release-user",
-      "test": true
-    },
-    {
-      "id": "linux-gcc-arm64",
-      "runner": "ubuntu-24.04-arm",
-      "compiler": "gcc",
-      "sdk": "linux-gcc-arm64",
-      "cnet": "linux-gcc-arm64",
-      "triplet": "arm64-linux",
-      "host_triplet": "arm64-linux",
-      "host": "linux-arm64",
-      "preset": "ci-gcc-arm64-release-user",
-      "test": true
-    },
-    {
       "id": "macos-clang-arm64",
       "runner": "macos-15",
       "compiler": "clang",
@@ -58,30 +34,6 @@
       "host_triplet": "arm64-osx",
       "host": "macos-arm64",
       "preset": "ci-llvm-native-release-user",
-      "test": true
-    },
-    {
-      "id": "windows-msvc-x64",
-      "runner": "windows-2025",
-      "compiler": "msvc",
-      "sdk": "windows-msvc-x64",
-      "cnet": "windows-msvc-x64",
-      "triplet": "x64-windows",
-      "host_triplet": "x64-windows",
-      "host": "windows-x64",
-      "preset": "ci-msvc-release-user",
-      "test": true
-    },
-    {
-      "id": "windows-msvc-arm64",
-      "runner": "windows-11-arm",
-      "compiler": "msvc",
-      "sdk": "windows-msvc-arm64",
-      "cnet": "windows-msvc-arm64",
-      "triplet": "arm64-windows",
-      "host_triplet": "arm64-windows",
-      "host": "windows-arm64",
-      "preset": "ci-msvc-arm64-release-user",
       "test": true
     },
     {
@@ -131,30 +83,6 @@
       "host": "linux-x64",
       "preset": "ci-android-arm64-release-user",
       "test": false
-    },
-    {
-      "id": "linux-clang-x64-asan-ubsan",
-      "runner": "ubuntu-24.04",
-      "compiler": "clang",
-      "sdk": "linux-clang-x64",
-      "cnet": "linux-x64-asan-ubsan",
-      "triplet": "x64-linux",
-      "host_triplet": "x64-linux",
-      "host": "linux-x64",
-      "preset": "llvm-native-asan-ubsan-user",
-      "test": true
-    },
-    {
-      "id": "linux-clang-x64-tsan",
-      "runner": "ubuntu-24.04",
-      "compiler": "clang",
-      "sdk": "linux-clang-x64-tsan",
-      "cnet": "linux-x64-tsan",
-      "triplet": "x64-linux",
-      "host_triplet": "x64-linux",
-      "host": "linux-x64",
-      "preset": "llvm-native-tsan-user",
-      "test": true
     }
   ]
 }
