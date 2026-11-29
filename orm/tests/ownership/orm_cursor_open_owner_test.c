@@ -1,6 +1,7 @@
 /* Shares the checked-owner runner; all database work uses real SQLite. */
 #define TINYTEST_NO_MAIN
 #include "orm_internal.h"
+#include "orm_async_wait.h"
 #include <cmeta/struct.h>
 #include <tinytest.h>
 #include <stdlib.h>
@@ -31,6 +32,11 @@ static unsigned closes_inside_callback;
 static orm_status_t nested_status, nested_error, shape_failure;
 static cflow_step_kind nested_step;
 static bool invalid_cursor;
+static unsigned cursor_steps;
+static orm_row_cursor_step_kind materialized_step_override;
+static orm_async_wait materialized_wait;
+static cflow_scheduler materialized_scheduler;
+static bool materialized_scheduler_initialized;
 
 Struct(open_row, (int, id));
 static const cmeta_type_identity row_identity = CMETA_TYPE_ID_ATOM_INIT("orm.open.Row");
@@ -119,6 +125,27 @@ static void observed_close(void *context) {
   ++connection->close_calls;
   connection->native.destroy(context);
 }
+static orm_row_cursor_step observed_cursor_next(void *context,
+    cserde_reader *out_row) {
+  ++cursor_steps;
+  if (cursor_steps == 2u) {
+    if (materialized_step_override == ORM_ROW_CURSOR_WAIT)
+      return orm_async_wait_step(&materialized_wait);
+    if (materialized_step_override == ORM_ROW_CURSOR_ERROR) {
+      orm_row_cursor_step step = ORM_ROW_CURSOR_STEP_INIT;
+      step.kind = ORM_ROW_CURSOR_ERROR;
+      step.status = ORM_STATUS_SQL_ERROR;
+      step.message = "test terminal error after a copied row";
+      return step;
+    }
+  }
+  orm_row_cursor_step step = cursor_native.next(context, out_row);
+  if (cursor_steps == 1u &&
+      materialized_step_override == ORM_ROW_CURSOR_ROW_AND_DONE &&
+      step.kind == ORM_ROW_CURSOR_ROW)
+    step.kind = ORM_ROW_CURSOR_ROW_AND_DONE;
+  return step;
+}
 static void observed_cursor_destroy(void *context) {
   ++cursor_destroys;
   cursor_native.destroy(context);
@@ -140,6 +167,7 @@ static void observe_cursor(orm_row_cursor *cursor, orm_status_t status) {
     cursor_native = *cursor->ops;
     cursor_observed = cursor_native;
     cursor_observed.configure_shape = observed_shape;
+    cursor_observed.next = observed_cursor_next;
     cursor_observed.destroy = observed_cursor_destroy;
     if (invalid_cursor) cursor_observed.name = NULL;
     cursor->ops = &cursor_observed;
@@ -247,6 +275,11 @@ spec("native cursor construction shares the connection reservation") {
     closes_inside_callback = 0u;
     nested_status = nested_error = shape_failure = ORM_STATUS_OK;
     nested_step = CFLOW_STEP_DONE; invalid_cursor = false;
+    cursor_steps = 0u;
+    materialized_step_override = ORM_ROW_CURSOR_ROW;
+    materialized_wait = (orm_async_wait){0};
+    materialized_scheduler = (cflow_scheduler){0};
+    materialized_scheduler_initialized = false;
     orm_flow_config(&flow_config, &row_data);
     for (unsigned i = 0; i < OPEN_CONNECTIONS; ++i) {
       orm_config_t config;
@@ -272,6 +305,9 @@ spec("native cursor construction shares the connection reservation") {
   }
   after_each() {
     armed = release_stage = OPEN_NONE;
+    orm_async_wait_destroy(&materialized_wait);
+    if (materialized_scheduler_initialized)
+      cflow_scheduler_destroy(&materialized_scheduler);
     drop_publisher(&nested_publisher); drop_publisher(&outer_publisher);
     for (unsigned i = 0; i < OPEN_CONNECTIONS; ++i)
       drop_publisher(&connections[i].command_publisher);
@@ -292,6 +328,49 @@ spec("native cursor construction shares the connection reservation") {
       orm_result_destroy(result);
     }
     check_equal(probe_calls,2u);
+  }
+  it("materializes a terminal row once and preserves its metadata") {
+    orm_error_t error; orm_error_init(&error); orm_result_t *result = NULL;
+    materialized_step_override = ORM_ROW_CURSOR_ROW_AND_DONE;
+    check_equal(orm_query_execute(connections[0].row, &result, &error), ORM_STATUS_OK);
+    check_equal(cursor_steps, 1u); check_equal(cursor_destroys, 1u);
+    uint64_t rows = 0, columns = 0; int64_t value = 0;
+    orm_string_view_t name = {0};
+    check_equal(orm_result_row_count(result, &rows, &error), ORM_STATUS_OK);
+    check_equal(orm_result_column_count(result, &columns, &error), ORM_STATUS_OK);
+    check_equal(orm_result_column_name(result, 0u, &name, &error), ORM_STATUS_OK);
+    check_equal(rows, 1u); check_equal(columns, 1u);
+    check_equal(name.len, 2u); check_equal(memcmp(name.data, "id", 2u), 0);
+    check_equal(orm_result_get_int64(result, 0u, 0u, &value, &error), ORM_STATUS_OK);
+    check_equal(value, 7); orm_result_destroy(result);
+    check_false(connections[0].handle->native_active);
+  }
+  it("does not publish a partial result when a later cursor step fails") {
+    orm_error_t error; orm_error_init(&error); orm_result_t *result = NULL;
+    materialized_step_override = ORM_ROW_CURSOR_ERROR;
+    check_equal(orm_query_execute(connections[0].row, &result, &error), ORM_STATUS_SQL_ERROR);
+    check_equal(error.status, ORM_STATUS_SQL_ERROR); check_null(result);
+    check_equal(cursor_steps, 2u); check_equal(cursor_destroys, 1u);
+    check_false(connections[0].handle->native_active);
+    check_equal(connections[0].row->owner.dependents, 0u);
+    materialized_step_override = ORM_ROW_CURSOR_ROW;
+    check_equal(orm_query_execute(connections[0].other_row, &result, &error), ORM_STATUS_OK);
+    int64_t value = 0;
+    check_equal(orm_result_get_int64(result, 0u, 0u, &value, &error), ORM_STATUS_OK);
+    check_equal(value, 8); orm_result_destroy(result);
+  }
+  it("rejects a real waitable in synchronous materialization without publishing a partial row") {
+    orm_error_t error; orm_error_init(&error); orm_result_t *result = NULL;
+    materialized_scheduler_initialized = cflow_scheduler_test_init(&materialized_scheduler);
+    check_true(materialized_scheduler_initialized);
+    const orm_async_config_t async = {sizeof(async), &materialized_scheduler, 1u, 10u};
+    check_true(orm_async_wait_init(&materialized_wait, &async));
+    materialized_step_override = ORM_ROW_CURSOR_WAIT;
+    check_equal(orm_query_execute(connections[0].row, &result, &error), ORM_STATUS_UNSUPPORTED);
+    check_equal(error.status, ORM_STATUS_UNSUPPORTED); check_null(result);
+    check_equal(cursor_steps, 2u); check_equal(cursor_destroys, 1u);
+    check_false(connections[0].handle->native_active);
+    check_equal(connections[0].row->owner.dependents, 0u);
   }
   it("allows an independent connection during materialized row execution") {
     orm_error_t error; orm_error_init(&error); orm_result_t *result = NULL;

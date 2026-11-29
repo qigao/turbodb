@@ -322,72 +322,44 @@ static orm_status_t orm_result_copy_row(orm_result_t *result,
   return ORM_STATUS_OK;
 }
 
-static orm_status_t orm_result_materialize_rows(
-    orm_query_t *query, orm_backend *database,
-    orm_transaction_backend *transaction, orm_result_t *result,
-    orm_error_t *error) {
-  orm_row_cursor cursor = {0};
-  orm_status_t status;
-  bool done = false;
-  status = database != NULL
-               ? database->ops->open_cursor(database->context, &query->plan,
-                                            &query->connection->limits,
-                                            &cursor, error)
-               : transaction->ops->open_cursor(transaction->context,
-                                               &query->plan,
-                                               &query->connection->limits,
-                                               &cursor, error);
-  if (status != ORM_STATUS_OK)
-    return status;
-  if (!orm_row_cursor_valid(&cursor)) {
-    orm_row_cursor_dispose(&cursor);
-    return orm_result_fail(error, ORM_STATUS_INTERNAL_ERROR,
-                           "ORM backend returned an invalid cursor");
+/* One native progress quantum. WAIT is an ordinary cursor state, not a
+ * decoding failure. The caller decides whether it can suspend; no result is
+ * published here. Decode borrowed row/error views before the next native
+ * operation, and finalize metadata only on a successful terminal step. */
+static orm_status_t orm_result_step(orm_result_t *result,
+    const orm_limits *limits, orm_row_cursor *cursor,
+    orm_row_cursor_step *out_step, orm_error_t *error) {
+  cserde_reader reader = {0};
+  *out_step = cursor->ops->next(cursor->context, &reader);
+  orm_status_t status = ORM_STATUS_OK;
+  switch (out_step->kind) {
+    case ORM_ROW_CURSOR_ROW:
+    case ORM_ROW_CURSOR_ROW_AND_DONE:
+      if (result->row_count >= limits->max_result_rows)
+        return orm_result_fail(error, ORM_STATUS_LIMIT_EXCEEDED,
+                               "ORM result exceeds configured row limit");
+      status = orm_result_copy_row(result, limits, &reader, error);
+      if (status != ORM_STATUS_OK || out_step->kind == ORM_ROW_CURSOR_ROW)
+        return status;
+      break;
+    case ORM_ROW_CURSOR_WAIT:
+      return ORM_STATUS_OK;
+    case ORM_ROW_CURSOR_DONE:
+      break;
+    case ORM_ROW_CURSOR_ERROR:
+      return orm_result_fail(
+          error,
+          out_step->status == ORM_STATUS_OK ? ORM_STATUS_INTERNAL_ERROR
+                                            : out_step->status,
+          out_step->message != NULL ? out_step->message : "read ORM result cursor");
+    default:
+      return orm_result_fail(error, ORM_STATUS_INTERNAL_ERROR,
+                             "ORM cursor returned an invalid step");
   }
-  while (!done) {
-    cserde_reader reader = {0};
-    const orm_row_cursor_step step = cursor.ops->next(cursor.context, &reader);
-    switch (step.kind) {
-      case ORM_ROW_CURSOR_ROW:
-      case ORM_ROW_CURSOR_ROW_AND_DONE:
-        if (result->row_count >= query->connection->limits.max_result_rows)
-          status = orm_result_fail(error, ORM_STATUS_LIMIT_EXCEEDED,
-                                   "ORM result exceeds configured row limit");
-        else
-          status = orm_result_copy_row(result, &query->connection->limits,
-                                       &reader, error);
-        done = status != ORM_STATUS_OK ||
-               step.kind == ORM_ROW_CURSOR_ROW_AND_DONE;
-        break;
-      case ORM_ROW_CURSOR_WAIT:
-        status = orm_result_fail(
-            error, ORM_STATUS_UNSUPPORTED,
-            "materialized execution does not support asynchronous WAIT");
-        done = true;
-        break;
-      case ORM_ROW_CURSOR_DONE:
-        done = true;
-        break;
-      case ORM_ROW_CURSOR_ERROR:
-        status = orm_result_fail(
-            error,
-            step.status == ORM_STATUS_OK ? ORM_STATUS_INTERNAL_ERROR
-                                         : step.status,
-            step.message != NULL ? step.message : "read ORM result cursor");
-        done = true;
-        break;
-      default:
-        status = orm_result_fail(error, ORM_STATUS_INTERNAL_ERROR,
-                                 "ORM cursor returned an invalid step");
-        done = true;
-        break;
-    }
-  }
-  if (status == ORM_STATUS_OK && cursor.ops->column_count != NULL) {
+  if (cursor->ops->column_count != NULL) {
     uint64_t columns = 0u;
-    status = cursor.ops->column_count(cursor.context, &columns);
-    if (status == ORM_STATUS_OK &&
-        columns > query->connection->limits.max_columns)
+    status = cursor->ops->column_count(cursor->context, &columns);
+    if (status == ORM_STATUS_OK && columns > limits->max_columns)
       status = orm_result_fail(error, ORM_STATUS_LIMIT_EXCEEDED,
                                "ORM result exceeds configured column limit");
     else if (status == ORM_STATUS_OK && result->row_count != 0u &&
@@ -396,6 +368,42 @@ static orm_status_t orm_result_materialize_rows(
                                "ORM result metadata is inconsistent");
     else if (status == ORM_STATUS_OK)
       result->column_count = columns;
+  }
+  return status;
+}
+
+static orm_status_t orm_result_materialize_rows(
+    orm_query_t *query, orm_backend *database,
+    orm_transaction_backend *transaction, orm_result_t *result,
+    orm_error_t *error) {
+  orm_row_cursor cursor = {0};
+  const orm_limits *limits = &query->connection->limits;
+  orm_status_t status =
+      database != NULL
+          ? database->ops->open_cursor(database->context, &query->plan,
+                                       limits, &cursor, error)
+          : transaction->ops->open_cursor(transaction->context, &query->plan,
+                                          limits, &cursor, error);
+  if (status != ORM_STATUS_OK)
+    return status;
+  if (!orm_row_cursor_valid(&cursor)) {
+    orm_row_cursor_dispose(&cursor);
+    return orm_result_fail(error, ORM_STATUS_INTERNAL_ERROR,
+                           "ORM backend returned an invalid cursor");
+  }
+  for (;;) {
+    orm_row_cursor_step step;
+    status = orm_result_step(result, limits, &cursor, &step, error);
+    if (status != ORM_STATUS_OK)
+      break;
+    if (step.kind == ORM_ROW_CURSOR_WAIT) {
+      status = orm_result_fail(
+          error, ORM_STATUS_UNSUPPORTED,
+          "materialized execution does not support asynchronous WAIT");
+      break;
+    }
+    if (step.kind != ORM_ROW_CURSOR_ROW)
+      break;
   }
   orm_row_cursor_dispose(&cursor);
   return status;
