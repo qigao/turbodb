@@ -26,6 +26,17 @@ the runtime owns a bounded bridge Actor and serial Executor in front of the
 shared native backend, assigns backend-wide request identities, and bounds
 attached Publishers.
 
+The sequential CFlow Publisher may emit an authoritative native completion
+before its outer Actor acknowledges and releases the operation descriptor.
+The bridge has already drained the native backend before delivering the
+completion; the outer descriptor itself remains borrowed. TEDIS stages the
+next native operation in one separate fixed descriptor and transfers it only
+from the existing prepare callback after ACK. Runtime admission is acquired
+in prepare and released exactly once in the Actor release callback, including
+cancel/rejected Actor admission. The same original Publisher WAIT handles
+the ACK and next completion, without retrying a command, another queue,
+worker, or runtime-wide idle wait on the data path.
+
 ## Standalone command
 
 ```c
