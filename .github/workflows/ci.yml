@@ -138,18 +138,32 @@ jobs:
               $tree = $manifest.sourceTree
               if ($manifest.ci.conclusion -cne 'success') { throw 'SDK manifest records an unsuccessful producer' }
               if ($p.repo -eq 'cmeta' -and $manifest.cmakePackage -cne $p.package) { throw 'CMeta package mismatch' }
+            } elseif ($p.repo -eq 'salts-cnet') {
+              # CNet's published manifest binds the recorded run and attempt to the tag.
+              if ($manifest.schema -ne 1 -or $manifest.tag -cne $release.tag_name -or
+                  "$($manifest.ci.runId)" -cnotmatch '^[1-9][0-9]*$' -or
+                  "$($manifest.ci.runAttempt)" -cnotmatch '^[1-9][0-9]*$' -or
+                  $manifest.base_version -cne $env:SALTS_BASE_VERSION -or
+                  $manifest.cache_version -cne $env:VCPKG_CACHE_VERSION) { throw 'CNet release manifest identity/composition mismatch' }
+              $producerId = $manifest.ci.runId
+              $producerUrl = "https://github.com/$repository/actions/runs/$producerId"
+              $tree = (Api "repos/$repository/git/commits/$($manifest.commit)").tree.sha
             } else {
               if ($manifest.schema -ne 1) { throw 'Invalid SDK manifest schema' }
               $producerId = $manifest.producer_run
               $producerUrl = $manifest.producer_url
               $tree = $manifest.tree
-              if ($p.repo -eq 'salts-cnet' -and $manifest.cmake_package -cne $p.package) { throw 'CNet package mismatch' }
             }
             $tag = (Api "repos/$repository/git/ref/tags/v$($p.version)").object
             if ($tag.type -ceq 'tag') { $tag = (Api "repos/$repository/git/tags/$($tag.sha)").object }
             if ($tag.type -cne 'commit' -or $tag.sha -cne $manifest.commit) { throw "Release tag/manifest source mismatch: $repository" }
-            $producer = Api "repos/$repository/actions/runs/$producerId"
-            if ($producer.conclusion -cne 'success' -or $producer.html_url -cne $producerUrl) { throw "Unqualified producer: $repository" }
+            $producer = if ($p.repo -eq 'salts-cnet') {
+              Api "repos/$repository/actions/runs/$producerId/attempts/$($manifest.ci.runAttempt)"
+            } else { Api "repos/$repository/actions/runs/$producerId" }
+            if ($producer.conclusion -cne 'success' -or "$($producer.id)" -cne "$producerId" -or
+                $producer.html_url -cne $producerUrl) { throw "Unqualified producer: $repository" }
+            if ($p.repo -eq 'salts-cnet' -and ($producer.head_sha -cne $manifest.commit -or
+                $producer.run_attempt -ne [int]$manifest.ci.runAttempt)) { throw 'CNet producer source/attempt mismatch' }
             # A merged release may have a different commit with the same qualified source tree.
             foreach ($source in @($manifest.commit,$producer.head_sha) + @($manifest.sdks | ForEach-Object {
               if ($_.checkout) { $_.checkout }
@@ -169,8 +183,16 @@ jobs:
               $sdks = @($manifest.sdks | Where-Object { $_.platform -ceq $profile -or $_.profile -ceq $profile })
               if ($sdks.Count -ne 1) { throw "$repository $($p.version) must publish one SDK for $profile" }
               $sdk = $sdks[0]
-              if ($p.repo -eq 'salts-cnet' -and ($sdk.sdk_manifest.base_version -cne $env:SALTS_BASE_VERSION -or $sdk.sdk_manifest.cache_version -cne $env:VCPKG_CACHE_VERSION)) {
-                throw 'CNet dependency composition mismatch'
+              if ($p.repo -eq 'salts-cnet') {
+                $embedded = $sdk.sdk_manifest
+                if ($embedded.schema -ne 1 -or $embedded.version -cne $p.version -or
+                    $embedded.source -cne $manifest.commit -or $embedded.profile -cne $entry.cnet -or
+                    $embedded.triplet -cne $entry.triplet -or $embedded.compiler -cne $entry.compiler -or
+                    $embedded.native_tests -ne $entry.test -or
+                    $embedded.base_version -cne $env:SALTS_BASE_VERSION -or
+                    $embedded.cache_version -cne $env:VCPKG_CACHE_VERSION -or
+                    $sdk.file -cne "salts-cnet-$($p.version)-$profile.tar" -or
+                    $sdk.sizeBytes -le 0) { throw 'CNet SDK identity/composition mismatch' }
               }
               $name = if ($sdk.file) { $sdk.file } else { $sdk.asset }
               $asset = Asset $release $name
