@@ -170,8 +170,8 @@ guard-page input bounds, output capacity and in-place lowering.
 Select exact published versions through the parent environment or `.env`.
 The current set is [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
 [SaltsBase 0.1.11](https://github.com/qigao/salts-base/releases/tag/v0.1.11),
-[CMeta 0.1.11](https://github.com/qigao/cmeta/releases/tag/v0.1.11),
-[SaltsUtils 0.1.10](https://github.com/qigao/salts-utils/releases/tag/v0.1.10), and
+[CMeta 0.1.12](https://github.com/qigao/cmeta/releases/tag/v0.1.12),
+[SaltsUtils 0.1.11](https://github.com/qigao/salts-utils/releases/tag/v0.1.11), and
 [CNet 0.1.22](https://github.com/qigao/salts-cnet/releases/tag/v0.1.22).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
@@ -255,7 +255,7 @@ service. Other external database tests retain the `e2e` label; run them with
 `ctest --preset <profile> -L e2e` after providing their database environment.
 `-LE e2e` selects local tests.
 
-TurboDB 0.1.7 adds nontransactional dynamic async ORM result materialization
+TurboDB 0.1.8 retains the nontransactional dynamic async ORM result materialization introduced in 0.1.7
 (`orm_query_start_async_result`, `orm_async_result_progress`,
 `orm_async_result_close`). It shares the bounded synchronous result accumulator
 and existing native cursor/WAIT contract, without reconstructing a CMeta row
@@ -449,3 +449,9 @@ Raw driver state should not leak upward as application runtime identity.
 ---
 
 **Salts provides the typed systems foundation. TurboDB provides the storage semantics.**
+
+The 0.1.8 candidate qualifies the existing real MySQL TLS dynamic-result test
+using the released CMeta 0.1.12 monotonic delayed Owner Scheduler and matched
+SaltsUtils 0.1.11. No virtual clock in this production-owner test. Reuse the
+existing SDK restore and test targets; the new dependency set must pass the
+full native CI before release.
