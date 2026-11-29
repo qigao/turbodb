@@ -122,10 +122,18 @@ static void orm_sqlite_async_destroy(void *context) {
   free(cursor);
 }
 
+/* Only queried on terminal success: the worker has published its last
+ * step and no further native step is scheduled. Preserve empty-set metadata. */
+static orm_status_t orm_sqlite_async_column_count(void *context,
+    uint64_t *out_count) {
+  const orm_sqlite_async_cursor *cursor = context;
+  return cursor->native.ops->column_count(cursor->native.context, out_count);
+}
+
 static const orm_row_cursor_ops orm_sqlite_async_ops = {
     sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
     "sqlite-async", orm_sqlite_async_next, orm_sqlite_async_cancel,
-    orm_sqlite_async_destroy, NULL, NULL};
+    orm_sqlite_async_destroy, NULL, orm_sqlite_async_column_count};
 
 orm_status_t orm_sqlite_backend_open_async(
     void *context, const orm_query_plan *plan, const orm_limits *limits,
