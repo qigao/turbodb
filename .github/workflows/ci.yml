@@ -314,6 +314,10 @@ jobs:
           if ($IsWindows) { & cmake/WithVs.cmd ctest --preset $env:CI_PRESET -LE e2e --output-junit ctest.xml }
           else { & ctest --preset $env:CI_PRESET -LE e2e --output-junit ctest.xml }
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run formal MySQL TLS integration CTest
+        if: matrix.id == 'linux-clang-x64'
+        shell: bash
+        run: bash .github/ci/mysql-live.sh
       - name: Install complete SDK
         run: |
           if ($IsWindows) { & cmake/WithVs.cmd cmake --build --preset "install-$env:CI_PRESET" --parallel 4 }

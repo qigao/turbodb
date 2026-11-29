@@ -86,6 +86,26 @@ SQL 准备、绑定和 step 的错误在异步推进时交付；任务入队失�
 销毁可能等待；异步不承诺控制面关闭无阻塞，也不会提前释放工作线程仍引用的资源。
 参见 [SQLite progress handler](https://www.sqlite.org/c3ref/progress_handler.html)。
 
+## 动态异步结果
+
+对于运行时才确定的 SQL 列结构，使用 `orm_query_start_async_result` /
+`orm_async_result_progress` / `orm_async_result_close`。不要求 CMeta Row 描述符，
+也不增加第二套 SQL 编码或结果转换。同步和异步物化共用结果累积、类型、
+元数据及容量约束。每次 progress 消耗一个游标步骤；ROW 仅代表内部累积，
+WAIT 借用 CFlow waitable（唤醒后再推进），DONE 表示结果复制完成。
+关闭前必须解除已注册的 WAIT，随后由同一 owner 完成原生 drain；只有成功
+终态且完成关闭才能转移 `orm_result_t`，错误或提前取消不交付部分快照。
+关闭可能阻塞，不能放在 WASM 执行线程或 scheduler 回调中。等待期间同一
+逻辑连接仍被占用，独立逻辑连接可以在同一 owner 上推进。超时连接错误
+隔离该连接；不进行重放、自动重连或同步回退。
+
+Linux x64 CI 在现有 SDK job 中使用 runner 自带 MySQL、回环地址和强制
+TLS 的专用测试数据库，执行已有 `orm_mysql_driver_live` CTest。动态异步
+用例通过独立会话的 PROCESSLIST 证明慢 SELECT 已在服务器等待，然后推进
+另一个真实预处理查询，验证类型、NULL/BLOB、列名、取消后连接复用、空结果
+列数及真实超时的连接隔离。测试调度器仅用于此 E2E；不是生产 owner 实现。
+其他平台只声明其实际执行的常规测试与编译资格。
+
 ## 所有权、背压与关闭
 
 状态事实源是驱动游标：协议阶段、当前行、累计配额只在该游标推进。
