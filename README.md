@@ -249,17 +249,27 @@ host generator packages; its tests need a device runner.
 CNet 0.1.13 includes the native Linux ARM64 SDK. Its producer CI runs the
 complete native CTest suite on `ubuntu-24.04-arm` before publication.
 
-CI builds the complete configured graph. External database tests remain
-registered with the `e2e` label; run them with `ctest --preset <profile> -L e2e`
-after providing their database environment. `-LE e2e` selects local tests.
+CI builds the complete configured graph. The Linux x64 production job also runs
+the existing `orm_mysql_driver_live` CTest against a disposable verified-TLS MySQL
+service. Other external database tests retain the `e2e` label; run them with
+`ctest --preset <profile> -L e2e` after providing their database environment.
+`-LE e2e` selects local tests.
+
+TurboDB 0.1.7 adds nontransactional dynamic async ORM result materialization
+(`orm_query_start_async_result`, `orm_async_result_progress`,
+`orm_async_result_close`). It shares the bounded synchronous result accumulator
+and existing native cursor/WAIT contract, without reconstructing a CMeta row
+shape or retrying a failed query. A completed snapshot is transferred only after
+checked native disposal; close is a control-plane operation that may block.
+See [async query ownership](orm/stream-async.md).
 
 The shared [SDK matrix](.github/ci/sdk-matrix.json) defines seven production
 qualifications matching the CNet 0.1.22 published SDK set: Linux Clang x64/ARM64,
 macOS Clang ARM64, Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
 The five desktop profiles run formal CTest after the full build; Android
 profiles cross-build, install, and verify every installed shared library's ELF
-LOAD alignment is at least 16 KiB. Android device execution and external
-database E2E are separate validation requirements.
+LOAD alignment is at least 16 KiB. Android device execution and live database
+E2E beyond the Linux x64 MySQL gate remain separate validation requirements.
 
 The previous 0.1.5 release also qualified GCC, MSVC, ASan+UBSan and TSan SDK
 variants. Those six variants are not qualified or published by this release:
