@@ -101,6 +101,10 @@ typedef struct orm_row_cursor {
  * recover that ownership information.
  */
 int orm_row_cursor_valid(const orm_row_cursor *cursor);
+/* Consume the checked cancellation hook once; propagate the backend status.
+ * The caller still owns cursor disposal and the native interval. */
+orm_status_t orm_row_cursor_cancel_native(orm_row_cursor *cursor,
+    orm_error_t *error);
 void orm_row_cursor_dispose(orm_row_cursor *cursor);
 
 typedef struct orm_row_publisher_config {

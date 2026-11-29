@@ -200,6 +200,13 @@ typedef orm_status_t (*orm_backend_factory_context_v1)(
 
 bool orm_query_returns_rows(const orm_query_plan *plan);
 
+/* Shared materialization accumulator. Caller owns the query/native interval;
+ * borrowed row views are consumed inside one step. */
+orm_status_t orm_result_create(const orm_limits *limits,
+    orm_result_t **out_result, orm_error_t *error);
+orm_status_t orm_result_step(orm_result_t *result, const orm_limits *limits,
+    orm_row_cursor *cursor, orm_row_cursor_step *out_step, orm_error_t *error);
+
 /* Core-only synchronous materialization. Caller holds query/transaction leases
  * and the connection native interval through cursor disposal and decoding. */
 orm_status_t orm_result_execute_native(orm_query_t *query, orm_backend *database,

@@ -53,7 +53,7 @@ void ORM_C_CALL orm_result_destroy(orm_result_t *result) {
   free(result);
 }
 
-static orm_status_t orm_result_create(const orm_limits *limits,
+orm_status_t orm_result_create(const orm_limits *limits,
                                       orm_result_t **out_result,
                                       orm_error_t *error) {
   orm_result_t *result;
@@ -326,7 +326,7 @@ static orm_status_t orm_result_copy_row(orm_result_t *result,
  * decoding failure. The caller decides whether it can suspend; no result is
  * published here. Decode borrowed row/error views before the next native
  * operation, and finalize metadata only on a successful terminal step. */
-static orm_status_t orm_result_step(orm_result_t *result,
+orm_status_t orm_result_step(orm_result_t *result,
     const orm_limits *limits, orm_row_cursor *cursor,
     orm_row_cursor_step *out_step, orm_error_t *error) {
   cserde_reader reader = {0};
@@ -359,14 +359,15 @@ static orm_status_t orm_result_step(orm_result_t *result,
   if (cursor->ops->column_count != NULL) {
     uint64_t columns = 0u;
     status = cursor->ops->column_count(cursor->context, &columns);
-    if (status == ORM_STATUS_OK && columns > limits->max_columns)
+    if (status != ORM_STATUS_OK)
+      return orm_result_fail(error, status, "read ORM result column count");
+    if (columns > limits->max_columns)
       status = orm_result_fail(error, ORM_STATUS_LIMIT_EXCEEDED,
                                "ORM result exceeds configured column limit");
-    else if (status == ORM_STATUS_OK && result->row_count != 0u &&
-             columns != result->column_count)
+    else if (result->row_count != 0u && columns != result->column_count)
       status = orm_result_fail(error, ORM_STATUS_TYPE_ERROR,
                                "ORM result metadata is inconsistent");
-    else if (status == ORM_STATUS_OK)
+    else
       result->column_count = columns;
   }
   return status;

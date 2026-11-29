@@ -56,19 +56,20 @@ int orm_row_cursor_valid(const orm_row_cursor *cursor) {
 
 /* Checked cancellation observes errors while the native context and all
  * parent holds still exist. Ordinary backends retain their void cancel path. */
-static void orm_row_cursor_cancel_native(orm_row_cursor *cursor) {
+orm_status_t orm_row_cursor_cancel_native(orm_row_cursor *cursor,
+    orm_error_t *error) {
 #if defined(ORM_NATIVE_OWNER_CANDIDATE)
   if (cursor->cancel_checked != NULL) {
-    orm_error_t error;
-    orm_error_init(&error);
-    const orm_status_t status = cursor->cancel_checked(cursor->context, &error);
+    const orm_status_t status = cursor->cancel_checked(cursor->context, error);
     cursor->cancel_checked = NULL; /* Cancellation is consumed once by the host. */
     if (cursor->report_owner_error != NULL)
       cursor->report_owner_error(cursor->owner, status);
-    return;
+    return status;
   }
 #endif
   cursor->ops->cancel(cursor->context);
+  orm_row_set_error(error, ORM_STATUS_OK, NULL);
+  return ORM_STATUS_OK;
 }
 
 void orm_row_cursor_dispose(orm_row_cursor *cursor) {
@@ -81,8 +82,11 @@ void orm_row_cursor_dispose(orm_row_cursor *cursor) {
 #if defined(ORM_NATIVE_OWNER_CANDIDATE)
     /* Also cover failed Publisher construction/direct cursor disposal. This
      * optional callback is idempotent after an earlier Publisher cancel. */
-    if (cursor->cancel_checked != NULL)
-      orm_row_cursor_cancel_native(cursor);
+    if (cursor->cancel_checked != NULL) {
+      orm_error_t error;
+      orm_error_init(&error);
+      (void)orm_row_cursor_cancel_native(cursor, &error);
+    }
 #endif
     cursor->ops->destroy(cursor->context);
   }
@@ -135,7 +139,9 @@ static void orm_row_publisher_cancel_cursor(orm_row_publisher_state *state) {
   if (state->cancelled)
     return;
   state->cancelled = 1;
-  orm_row_cursor_cancel_native(&state->cursor);
+  orm_error_t error;
+  orm_error_init(&error);
+  (void)orm_row_cursor_cancel_native(&state->cursor, &error);
 }
 
 static cflow_step orm_row_publisher_fail(orm_row_publisher_state *state,
