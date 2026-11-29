@@ -35,8 +35,8 @@ env:
   GH_TOKEN: ${{ github.token }}
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.11' }}
-  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.11' }}
-  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.10' }}
+  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.12' }}
+  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.11' }}
   SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.22' }}
 
 jobs:
@@ -174,6 +174,9 @@ jobs:
             if ($p.repo -eq 'salts-base') {
               if ($manifest.name -cne 'SaltsBase' -or $manifest.dependencies.release -cne "v$env:VCPKG_CACHE_VERSION") { throw 'Base/cache composition mismatch' }
             } elseif ($p.repo -in @('cmeta','salts-utils')) {
+              if ($p.repo -eq 'salts-utils' -and $manifest.dependencies.CMeta -cne $env:CMETA_VERSION) {
+                throw 'SaltsUtils CMeta composition mismatch'
+              }
               if ($manifest.dependencies.SaltsBase -cne $env:SALTS_BASE_VERSION -or $manifest.dependencies.'vcpkg-cache' -cne $env:VCPKG_CACHE_VERSION) {
                 throw "Base/cache composition mismatch: $repository"
               }
