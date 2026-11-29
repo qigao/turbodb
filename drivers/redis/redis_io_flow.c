@@ -12,7 +12,6 @@
 #include <stdlib.h>
 
 typedef struct redis_io_flow_impl redis_io_flow_impl;
-static void redis_io_flow_finish_runtime_pending(redis_io_flow_impl *impl, bool force);
 
 typedef struct redis_io_flow_operation {
   cflow_io_native_operation native;
@@ -27,6 +26,10 @@ struct redis_io_flow_impl {
   cflow_publisher publisher;
   cflow_io_publisher_owner owner;
   redis_io_runtime_publisher runtime_publisher;
+  /* The consumer may stage the next native operation after VALUE while the
+     previous descriptor still belongs to the sequential Publisher Actor.
+     Its prepare callback is the sole transfer into the Actor-owned slot. */
+  cflow_io_native_operation pending;
   redis_io_flow_operation operation;
   cflow_waitable waitable;
   uint64_t close_timeout_ns;
@@ -36,8 +39,6 @@ struct redis_io_flow_impl {
   bool publisher_live;
   bool owner_live;
   bool attached;
-  bool runtime_pending;
-  bool completion_encoded;
   int driver_error;
   sync_mutex_t gate;
 };
@@ -55,25 +56,13 @@ static const cmeta_type_desc redis_io_completion_type = {.name = "redis_io_compl
 
 static void redis_io_flow_operation_release(void *user) {
   redis_io_flow_operation *operation = (redis_io_flow_operation *)user;
-  redis_io_flow_impl *impl = operation != NULL ? operation->owner : NULL;
-  if (impl == NULL) return;
+  redis_io_flow_impl *impl = operation->owner;
   sync_mutex_lock(&impl->gate);
   impl->operation_owned = false;
   sync_mutex_unlock(&impl->gate);
-  redis_io_flow_finish_runtime_pending(impl, true);
-}
-
-static void redis_io_flow_finish_runtime_pending(redis_io_flow_impl *impl, bool force) {
-  bool finish = false;
-  if (impl == NULL) return;
-  sync_mutex_lock(&impl->gate);
-  if (impl->runtime_pending && (force || impl->completion_encoded)) {
-    impl->runtime_pending = false;
-    impl->completion_encoded = false;
-    finish = true;
-  }
-  sync_mutex_unlock(&impl->gate);
-  if (finish) redis_io_runtime_publisher_finished(impl->runtime);
+  /* The next sequential prepare cannot run until this release callback
+     returns and the Publisher acknowledges the old Actor request. */
+  redis_io_runtime_publisher_finished(impl->runtime);
 }
 
 static cflow_io_publisher_prepare_status
@@ -89,6 +78,17 @@ redis_io_flow_prepare(void *user, cflow_io_operation *operation, const char **er
     if (error != NULL) *error = "Redis I/O Publisher has no available operation";
     return CFLOW_IO_PUBLISHER_PREPARE_ERROR;
   }
+  /* Runtime capacity belongs to the prepared operation, not to a staged
+     descriptor or to an encoded-but-not-acknowledged completion. */
+  int status = redis_io_runtime_publisher_started(impl->runtime);
+  if (status != SALTS_OK) {
+    impl->pending_valid = false;
+    impl->driver_error = status;
+    sync_mutex_unlock(&impl->gate);
+    if (error != NULL) *error = "Redis I/O runtime admission failed";
+    return CFLOW_IO_PUBLISHER_PREPARE_ERROR;
+  }
+  impl->operation.native = impl->pending;
   impl->pending_valid = false;
   impl->operation_owned = true;
   *operation = (cflow_io_operation){&impl->operation, redis_io_flow_operation_release};
@@ -100,7 +100,6 @@ static cflow_read_status redis_io_flow_encode(void *user, cflow_io_request_id re
                                               cflow_io_lease_id lease_id, void *operation_user,
                                               const cflow_io_completion *completion,
                                               void *out_value, const char **error) {
-  redis_io_flow_impl *impl = (redis_io_flow_impl *)user;
   (void)request_id;
   (void)lease_id;
   (void)operation_user;
@@ -109,9 +108,6 @@ static cflow_read_status redis_io_flow_encode(void *user, cflow_io_request_id re
     return CFLOW_READ_ERROR;
   }
   *(cflow_io_completion *)out_value = *completion;
-  sync_mutex_lock(&impl->gate);
-  impl->completion_encoded = true;
-  sync_mutex_unlock(&impl->gate);
   return CFLOW_READ_VALUE;
 }
 
@@ -129,7 +125,6 @@ static void redis_io_flow_run_scheduled(void *user) {
     if (impl->driver_error == SALTS_OK) impl->driver_error = status;
     sync_mutex_unlock(&impl->gate);
   }
-  redis_io_flow_finish_runtime_pending(impl, false);
 }
 
 static void redis_io_flow_wake(void *user) {
@@ -212,34 +207,30 @@ int redis_io_flow_submit(redis_io_flow *flow, const cflow_io_native_operation *o
   cflow_io_completion ignored = {0};
   cflow_step step;
   int status;
-  if (impl == NULL || operation == NULL || !impl->publisher_live || impl->active ||
-      impl->pending_valid)
+  if (impl == NULL || operation == NULL || !impl->publisher_live || impl->active)
     return SALTS_EINVAL;
   sync_mutex_lock(&impl->gate);
-  if (impl->operation_owned) {
-    sync_mutex_unlock(&impl->gate);
-    return SALTS_EBUSY;
-  }
-  impl->operation.native = *operation;
-  impl->pending_valid = true;
-  sync_mutex_unlock(&impl->gate);
-  status = redis_io_runtime_publisher_started(impl->runtime);
-  if (status != SALTS_OK) {
-    sync_mutex_lock(&impl->gate);
-    impl->pending_valid = false;
+  if (impl->pending_valid || impl->driver_error != SALTS_OK) {
+    status = impl->driver_error != SALTS_OK ? impl->driver_error : SALTS_EBUSY;
     sync_mutex_unlock(&impl->gate);
     return status;
   }
-  sync_mutex_lock(&impl->gate);
-  impl->runtime_pending = true;
-  impl->driver_error = SALTS_OK;
+  /* VALUE is an authoritative native completion, not the outer Actor's
+     release fence. Stage once; resume can WAIT for the prior ACK without
+     preparing this operation. The original Publisher waitable carries
+     both the ACK edge and the next native completion edge. */
+  impl->pending = *operation;
+  impl->pending_valid = true;
   sync_mutex_unlock(&impl->gate);
   context.downstream_demand = 1u;
   step = cflow_publisher_resume(&impl->publisher, &context, &ignored);
   if (step.kind != CFLOW_STEP_WAIT) {
+    sync_mutex_lock(&impl->gate);
     impl->pending_valid = false;
-    redis_io_flow_finish_runtime_pending(impl, true);
-    return step.kind == CFLOW_STEP_ERROR ? SALTS_EIO : SALTS_EPROTO;
+    status = impl->driver_error;
+    sync_mutex_unlock(&impl->gate);
+    return status != SALTS_OK ? status :
+        (step.kind == CFLOW_STEP_ERROR ? SALTS_EIO : SALTS_EPROTO);
   }
   impl->active = true;
   impl->waitable = step.waitable;
@@ -271,7 +262,11 @@ redis_io_flow_step redis_io_flow_next(redis_io_flow *flow) {
     return out;
   }
   if (step.kind != CFLOW_STEP_VALUE) {
-    out.status = step.kind == CFLOW_STEP_ERROR ? SALTS_EIO : SALTS_EPROTO;
+    sync_mutex_lock(&impl->gate);
+    status = impl->driver_error;
+    sync_mutex_unlock(&impl->gate);
+    out.status = status != SALTS_OK ? status :
+        (step.kind == CFLOW_STEP_ERROR ? SALTS_EIO : SALTS_EPROTO);
     return out;
   }
   impl->active = false;
@@ -298,8 +293,11 @@ int redis_io_flow_cancel(redis_io_flow *flow) {
   status = redis_io_flow_close_owner(impl);
   if (status != SALTS_OK) return status;
   impl->active = false;
+  /* Quiescence proves every prepared operation has executed its release.
+     A staged, never-prepared operation owns no runtime capacity. */
+  sync_mutex_lock(&impl->gate);
   impl->pending_valid = false;
-  redis_io_flow_finish_runtime_pending(impl, true);
+  sync_mutex_unlock(&impl->gate);
   return SALTS_OK;
 }
 

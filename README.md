@@ -455,3 +455,12 @@ using the released CMeta 0.1.12 monotonic delayed Owner Scheduler and matched
 SaltsUtils 0.1.11. No virtual clock in this production-owner test. Reuse the
 existing SDK restore and test targets; the new dependency set must pass the
 full native CI before release.
+
+TurboDB 0.1.9 candidate (#239) corrects the TEDIS sequential Publisher
+handoff for direct native waitable consumers. The next operation is staged
+until the existing CFlow ACK fence; runtime capacity follows the Actor's
+prepare/release ownership, not early VALUE encoding. No public API changes
+or automatic retries. CMeta 0.1.12, SaltsUtils 0.1.11, Base 0.1.11, CNet
+0.1.22 and cache 0.1.9 remain unchanged. The existing pool test uses actual
+WAIT wake edges and one runtime credit. Downstream qigao/turbowasm#469
+must requalify against the published SDK to confirm CI #967 is resolved.
