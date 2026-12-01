@@ -140,7 +140,7 @@ ABI、错误状态和资源预算保持可测试；PostgreSQL 取消关闭连接
 
 ## 验证
 
-`cmake --build --preset ci-windows-release` 和 `ctest --preset ci-windows-release`
+`slate build --preset tests-msvc` 和 `slate test --preset tests-msvc --label local`
 覆盖普通单元测试；TinyMock 用例验证 zero-time poll、WAIT、deadline、取消、
 关闭重试、旧 ABI/契约及截断连接操作表的拒绝；C++ 测试覆盖需求、移动、typed filter/map 和 admission 失败。
 

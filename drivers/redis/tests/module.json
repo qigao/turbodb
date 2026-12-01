@@ -23,7 +23,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_cflow.c"]
@@ -55,7 +55,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_cluster.c"]
@@ -74,7 +74,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_io.c", "../redis_io.c"]
@@ -96,7 +96,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_lua_apply.c"]
@@ -125,7 +125,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_lua_apply_batch.c"]
@@ -154,7 +154,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_pool.c"]
@@ -166,7 +166,7 @@
       "variants": [
         {
           "when": {
-            "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+            "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
           },
           "private": {
             "defines": {
@@ -185,7 +185,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_resp_buffer.c"]
@@ -204,7 +204,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_sentinel.c"]
@@ -223,7 +223,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_socket.c", "../redis_socket.c"]
@@ -252,7 +252,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_stream_group.c"]

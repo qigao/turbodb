@@ -38,7 +38,7 @@
             "os": "linux"
           },
           "private": {
-            "linkFlags": ["-Wl,--exclude-libs,ALL", "-Wl,-z,defs"]
+            "linkFlags": ["-Wl,--exclude-libs,ALL"]
           }
         },
         {
@@ -47,6 +47,59 @@
           },
           "private": {
             "linkFlags": ["-Wl,-z,max-page-size=16384"]
+          }
+        },
+        {
+          "when": {
+            "os": "linux",
+            "config": [
+              "release",
+              "debug",
+              "debug-msvc",
+              "tests",
+              "debug-tests",
+              "tests-msvc",
+              "debug-tests-msvc",
+              "benchmark",
+              "sqlite-limit"
+            ]
+          },
+          "private": {
+            "linkFlags": ["-Wl,-z,defs"]
+          }
+        },
+        {
+          "when": {
+            "os": ["windows", "linux", "android"]
+          },
+          "install": {
+            "assets": [
+              {
+                "from": "$target",
+                "to": "lib/turbodb/drivers"
+              }
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "preTasks": [
+            {
+              "name": "module_filename",
+              "program": "ln",
+              "args": ["-sfn", "turbodb_driver_mysql.dylib", "$builddir/plugins/turbodb_driver_mysql.so"],
+              "outputs": ["$builddir/plugins/turbodb_driver_mysql.so"]
+            }
+          ],
+          "install": {
+            "assets": [
+              {
+                "from": "$builddir/plugins/turbodb_driver_mysql.so",
+                "to": "lib/turbodb/drivers"
+              }
+            ]
           }
         }
       ]

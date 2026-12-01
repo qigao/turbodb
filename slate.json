@@ -1,4 +1,5 @@
 {
+  "version": "0.1.2",
   "include": ["slates/Platforms.json", "slates/Tools.json"],
   "env": [
     "VCPKG_INSTALLED_DIR",
@@ -15,7 +16,12 @@
     "LEMON_ROOT",
     "LLVM_MINGW_ROOT",
     "VSDEVCMD_BAT",
-    "ANDROID_NDK_TOOLCHAIN_DIR"
+    "ANDROID_NDK_TOOLCHAIN_DIR",
+    "OPENWTL_OUTPUT",
+    "SALTS_BASE_VERSION",
+    "CMETA_VERSION",
+    "SALTS_UTILS_VERSION",
+    "SALTS_CNET_VERSION"
   ],
   "defaultPreset": "release",
   "modules": [".", "third_party", "sqlparser", "drivers", "orm", "app", "dbtools"],
@@ -23,7 +29,10 @@
     "base": {
       "cStd": "c11",
       "cxxStd": "c++17",
-      "tests": false
+      "tests": false,
+      "templateDir": "slates/templates",
+      "compilePoolDepth": 8,
+      "linkPoolDepth": 3
     },
     "release": {
       "config": "release",
@@ -87,11 +96,165 @@
       "inherits": "tests",
       "config": "benchmark",
       "tests": true
+    },
+    "tests-linux-clang-x64": {
+      "inherits": "tests",
+      "targetPlatform": "linux-x64",
+      "toolchain": "clang-linux-x64"
+    },
+    "tests-linux-clang-arm64": {
+      "inherits": "tests",
+      "targetPlatform": "linux-arm64",
+      "toolchain": "clang-linux-arm64"
+    },
+    "tests-linux-gcc-x64": {
+      "inherits": "tests",
+      "targetPlatform": "linux-x64",
+      "toolchain": "gcc-linux-x64",
+      "styles": ["gcc-linux"]
+    },
+    "tests-macos-arm64": {
+      "inherits": "tests",
+      "targetPlatform": "macos-arm64",
+      "toolchain": "apple-clang-arm64"
+    },
+    "tests-mingw": {
+      "inherits": "tests",
+      "targetPlatform": "windows-x64",
+      "toolchain": "llvm-mingw-x64"
+    },
+    "release-android-x64": {
+      "inherits": "release",
+      "targetPlatform": "android-x64",
+      "toolchain": "ndk-x64",
+      "styles": ["ndk"]
+    },
+    "release-android-arm64": {
+      "inherits": "release",
+      "targetPlatform": "android-arm64",
+      "toolchain": "ndk-arm64",
+      "styles": ["ndk"]
+    },
+    "asan-ubsan": {
+      "inherits": "debug-tests",
+      "config": "asan-ubsan",
+      "targetPlatform": "linux-x64",
+      "toolchain": "clang-linux-x64",
+      "options": {
+        "debugInfo": "full",
+        "sanitizers": "address,undefined,integer,nullability",
+        "optimization": "none"
+      },
+      "flags": ["-O1", "-fno-omit-frame-pointer", "-fno-optimize-sibling-calls"]
+    },
+    "tsan": {
+      "inherits": "debug-tests",
+      "config": "tsan",
+      "targetPlatform": "linux-x64",
+      "toolchain": "clang-linux-x64",
+      "options": {
+        "debugInfo": "full",
+        "sanitizers": "thread",
+        "optimization": "none"
+      },
+      "flags": ["-O1", "-fno-omit-frame-pointer", "-fno-optimize-sibling-calls"]
+    },
+    "benchmarks-msvc": {
+      "inherits": "tests-msvc",
+      "config": "benchmark"
+    },
+    "tests-sqlite-limit": {
+      "inherits": "tests",
+      "config": "sqlite-limit"
     }
   },
   "styles": {
     "msvc-warnings": {
       "flags": ["/wd4996", "/wd4324", "/wd4245", "/wd4100", "/wd4200", "/wd4267", "/wd4244"]
+    },
+    "gcc-linux": {
+      "options": {
+        "cFlags": [
+          "-fstack-protector-strong",
+          "-fcf-protection=full",
+          "-fstack-clash-protection",
+          "-Wall",
+          "-Wextra",
+          "-Wpedantic",
+          "-Wformat=2",
+          "-Wundef",
+          "-Wshadow",
+          "-Wcast-align",
+          "-Wunused",
+          "-Wnull-dereference"
+        ],
+        "cxxFlags": [
+          "-D_GLIBCXX_ASSERTIONS=1",
+          "-fstack-protector-strong",
+          "-fcf-protection=full",
+          "-fstack-clash-protection",
+          "-Wall",
+          "-Wextra",
+          "-Wpedantic",
+          "-Wconversion",
+          "-Wsign-conversion",
+          "-Wcast-qual",
+          "-Wformat=2",
+          "-Wundef",
+          "-Werror=float-equal",
+          "-Wshadow",
+          "-Wcast-align",
+          "-Wunused",
+          "-Wnull-dereference",
+          "-Wdouble-promotion",
+          "-Wimplicit-fallthrough",
+          "-Wextra-semi",
+          "-Woverloaded-virtual",
+          "-Wnon-virtual-dtor",
+          "-Wold-style-cast",
+          "-fexceptions"
+        ]
+      }
+    },
+    "ndk": {
+      "options": {
+        "cFlags": [
+          "-fstack-protector-strong",
+          "-Wall",
+          "-Wextra",
+          "-Wpedantic",
+          "-Wformat=2",
+          "-Wundef",
+          "-Wshadow",
+          "-Wcast-align",
+          "-Wunused",
+          "-Wnull-dereference"
+        ],
+        "cxxFlags": [
+          "-D_GLIBCXX_ASSERTIONS=1",
+          "-fstack-protector-strong",
+          "-Wall",
+          "-Wextra",
+          "-Wpedantic",
+          "-Wconversion",
+          "-Wsign-conversion",
+          "-Wcast-qual",
+          "-Wformat=2",
+          "-Wundef",
+          "-Werror=float-equal",
+          "-Wshadow",
+          "-Wcast-align",
+          "-Wunused",
+          "-Wnull-dereference",
+          "-Wdouble-promotion",
+          "-Wimplicit-fallthrough",
+          "-Wextra-semi",
+          "-Woverloaded-virtual",
+          "-Wnon-virtual-dtor",
+          "-Wold-style-cast",
+          "-fexceptions"
+        ]
+      }
     }
   }
 }

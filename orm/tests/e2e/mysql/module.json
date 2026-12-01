@@ -38,15 +38,8 @@
       "test": {
         "name": "orm_mysql_driver_live",
         "labels": ["e2e"],
-        "tool": "cmake",
-        "args": [
-          "-P",
-          "$root/cmake/RunSlateTest.cmake",
-          "$target",
-          "ORM_MYSQL_PLUGIN",
-          "${artifact:turbodb_driver_mysql}",
-          "--"
-        ]
+        "tool": "test-with-plugins",
+        "args": ["$target", "ORM_MYSQL_PLUGIN", "${artifact:turbodb_driver_mysql}", "--"]
       }
     },
     "orm_mysql_live_test": {
@@ -108,7 +101,10 @@
             "driver": "msvc"
           },
           "private": {
-            "flags": ["/WX"]
+            "flags": ["/WX"],
+            "defines": {
+              "CMETA_NO_NATURAL_INTERFACE_NAMES": "1"
+            }
           }
         }
       ],

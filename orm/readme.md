@@ -49,7 +49,7 @@ target_link_libraries(app PRIVATE Orm::C)
 New connections use an explicit `orm_runtime_t` and an explicitly supplied
 Driver module path. Driver deployment is independent of the core library.
 The build no longer generates an `OrmConfig.cmake` package; `Orm::C` and
-`Orm::Cpp` are targets for source-tree integration.
+`Orm::Cpp` are exported by the installed TurboDB package.
 
 ### Plugin architecture and ownership
 
@@ -89,13 +89,13 @@ table, including a nullable `open_async_cursor` callback.
 | `src/runtime/orm_runtime_plugin.c` | Driver admission, metadata snapshots and extension leases |
 | `src/runtime/orm_runtime_connection.c` | Leased connections, cursors and transactions |
 | `src/sql` | Database-independent SQL rendering |
-| `drivers/<database>` | One native backend and its plugin CMake target |
+| `drivers/<database>` | One native backend and its Slate plugin target |
 | `drivers/tests` | Driver contracts, plugin fixtures and per-database tests |
 | `../drivers/mysql` | Standalone `TurboDB::MySQL` client library |
 | `driver-sdk` | The source-tree `Orm::DriverABI` target |
 
-Each implementation directory declares its own sources in `CMakeLists.txt`.
-`orm/CMakeLists.txt` builds the generic core, C++ facade and driver ABI, then
+Module manifests declare their sources.
+`orm/module.json` builds the generic core, C++ facade and driver ABI, then
 registers the ORM tests and concrete adapters under `orm/backends/`.
 The `orm/backends/` dispatcher builds SQLite, PostgreSQL and MySQL
 from their own directories, followed by driver tests in `orm/backends/tests/`.
@@ -154,22 +154,16 @@ the database environment described below.
 不初始化，也不要求客户端链接其原生数据库库。选定插件使用的原生运行库仍需
 由客户端部署环境提供。
 
-插件文件名、`TurboDb.Driver` 契约及安装路径保持不变。每个插件拥有独立安装
-component：`OrmSqliteDriver`、`OrmPostgresqlDriver`、`OrmMysqlDriver`。
-这些 component 只选择插件产物，
-不会自动打包 ORM、Salts 或数据库原生运行库。
+Slate 的 `runtime` 安装组件会随选定驱动部署所需的共享库。
+例如，`slate install --preset release --target turbodb_driver_sqlite --components runtime`
+安装 SQLite 驱动及其运行依赖。PostgreSQL 和 MySQL 分别使用
+`turbodb_driver_postgresql` 和 `turbodb_driver_mysql` 目标。
 
 本次目录调整将具体 ORM 驱动和驱动测试归入 `orm/backends/`，公共契约与通用
 适配代码仍由 ORM 核心维护。根目录 `drivers/` 只保留 dbtools 也使用的共享
 schema 能力；拆成独立仓库或新公共库会引入当前不需要的版本与发布边界。
-所有源码、fixture 和 CMake 引用一起迁移；回滚时也应一起恢复旧路径。
-目录调整不改变查询算法、
-资源状态归属、错误码、插件 ABI 或运行时开销。
-
-迁移只涉及源码目录和 CMake 引用：核心及通用测试先定义，随后定义驱动及其
-专用测试。驱动构建失败会直接终止构建，不产生自动降级路径。回退时应一起恢复
-目录和 CMake 引用，无须迁移数据库数据。验证应覆盖三个插件构建、单驱动加载、
-多驱动共存的本地契约测试、核心 DLL 依赖检查及独立 E2E 构建。
+模块清单与对应源码、fixture 一起维护。验证覆盖三个插件的构建、单驱动加载、
+多驱动共存、核心 DLL 的直接依赖及数据库 E2E。
 
 ### Runtime-loaded Drivers
 
@@ -351,14 +345,8 @@ unchanged.
 
 ## Build and test
 
-ORM is a module of the root `project(TurboDB)` and builds SQLite, PostgreSQL
-and MySQL drivers together. Configure/build/test/install from the repository
-root presets. ORM, dbtools and the Redis/MySQL client modules are assembled by
-the root build graph; there are no module or per-database build switches.
-`BUILD_TESTS` controls formal tests and `BUILD_BENCHMARK` controls benchmarks.
-Dependency versions and SDK roots come from the loaded parent environment or
-local `.env`; prepare the complete vcpkg manifest before configuration.
-Native database libraries stay outside the generic `Orm::C` link interface.
+The root Slate graph builds the generic ORM and its SQLite, PostgreSQL and
+MySQL plugins. Use the matching SDK roots from the root build instructions.
 
 The TidesDB ORM plugin and its `orm_tidesdb.h` maintenance interface have been
 removed. The `tidessql/` server/storage sources are outside the current root
@@ -373,43 +361,17 @@ revision with its matching build graph and SDK set.
 The root `drivers/mysql/` directory provides the standalone `TurboDB::MySQL` static
 client and installed headers, without ORM dependencies. `orm/backends/drivers/mysql/`
 owns the `orm_mysql_driver` MODULE and links that client; its output remains
-`turbodb_driver_mysql`. Both are built when `TURBODB_BUILD_ORM` is enabled.
+`turbodb_driver_mysql`. Both belong to the root build graph.
 Native API tests live in `drivers/mysql/tests/`; ORM contract and integration tests
 remain under `orm/tests/`. See [MySQL client boundaries](../drivers/mysql/readme.md).
 
 ```sh
-cmake --preset win-dev-user
-cmake --build --preset win-dev-user
-ctest --preset win-dev-user --output-on-failure
+slate build --preset tests
+slate test --preset tests --label local --filter orm_
 ```
 
-`BUILD_TESTS` controls unit tests and local contract/integration checks.
-`orm/tests/CMakeLists.txt` dispatches to `abi/`, `flow/`,
-`integration/`, and `ownership/`, each with its own `CMakeLists.txt`.
-`orm/backends/tests/CMakeLists.txt` owns driver tests grouped into `drivers/mysql/`, `postgresql/`, `sqlite/`,
-and `cross_driver/`, each with its own `CMakeLists.txt`.
-Generic driver and runtime tests live directly under `orm/backends/tests/`.
-Database-specific flow and ABI tests also have their own subdirectories.
-Integration tests live in `integration/sqlite/` and, when `tidessqld` is built,
-`integration/drivers/mysql/`. Each directory declares its target sources and test
-properties directly; parent files only select and add the relevant directories.
-Shared test headers are provided by the `support/` interface target.
-`BUILD_E2E_TESTS` independently controls tests against external databases and
-defaults to OFF. ORM E2E tests live in per-driver subdirectories of
-`orm/tests/e2e/`, each with its own `CMakeLists.txt`.
-Dbtools tests are organized under `dbtools/tests/sqlite/` and
-`dbtools/tests/pgsql/`; PostgreSQL E2E cases have a separate `pgsql/e2e/`
-directory and `CMakeLists.txt`.
-Cross-database ORM cases live in `orm/tests/e2e/cross_driver/`.
-All E2E tests carry the CTest `e2e` label. `BUILD_E2E_TESTS` builds the suites
-for the enabled ORM and dbtools modules, independently of `BUILD_TESTS`.
-
-Windows uses `win-dev-user` or `win-release-user` for both ordinary tests and
-E2E builds. To build E2E tests, set `BUILD_E2E_TESTS` to `true` in the selected
-configure preset's `cacheVariables` in `CMakeUserPresets.json`, then configure
-and build with that preset. The default remains OFF. Use CTest labels and names
-to select the tests to run. Connection settings are read from the environment
-when the tests run, so building them needs no live server.
+ORM and backend suites are registered in `orm/tests/` and `orm/backends/tests/`.
+The `e2e` label selects the external database tests.
 The ORM tests use `TURBODB_ORM_PGSQL_TEST_CONNINFO`; the dbtools test uses
 `TURBODB_DBTOOLS_PG_TEST_CONNINFO`. Use disposable test databases because these
 tests create and remove test tables.
@@ -417,15 +379,10 @@ tests create and remove test tables.
 ```powershell
 $env:TURBODB_ORM_PGSQL_TEST_CONNINFO = 'host=127.0.0.1 port=5432 dbname=turbodb user=turbodb password=...'
 $env:TURBODB_DBTOOLS_PG_TEST_CONNINFO = $env:TURBODB_ORM_PGSQL_TEST_CONNINFO
-cmake --preset win-release-user
-cmake --build --preset win-release-user
-ctest --preset win-release-user -L e2e -R '^(dbtool_postgresql_live_test|orm_postgres_live|orm_owner_postgres|orm_owner_postgres_loss|orm_sql_validation_parity)$' --output-on-failure
+slate test --preset tests --label e2e --filter postgres
 ```
 
-To run only the dbtools PostgreSQL E2E case, use the same preset with
-`-L e2e -R '^dbtool_postgresql_live_test$'`. Use `-LE e2e` to run ordinary tests
-when E2E is enabled. MySQL handshake/auth parsing remains a unit test because
-it uses in-memory fixtures.
+Use `--label e2e --filter dbtool_postgresql_live_test` for the dbtools case.
 
 The cursor and Publisher lifecycle tests use TinyTest; driver boundary tests use
 TinyMock where a native server is unnecessary.

@@ -166,7 +166,7 @@
       "test": {
         "name": "turbodb-app-menu",
         "labels": ["local"],
-        "timeout": 60
+        "timeout": 120
       }
     },
     "turbodb-app-query-test": {

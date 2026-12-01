@@ -1,5 +1,5 @@
 name: Prepare native build dependencies
-description: Restore verified release inputs and install the complete product manifest before CMake configuration.
+description: Restore verified release inputs and install the complete product manifest before Slate configuration.
 inputs:
   profile:
     description: Unique SDK qualification profile.
@@ -16,15 +16,24 @@ inputs:
   host:
     description: Host generator payload RID.
     required: true
-  preset:
-    description: Complete product configure/build/test preset.
-    required: true
 runs:
   using: composite
   steps:
     - uses: actions/setup-python@v5
       with:
         python-version: '3.12'
+    - name: Install verified Slate CLI
+      shell: pwsh
+      env:
+        HOST_RID: ${{ inputs.host }}
+      run: |
+        $entry = Get-Content build/ci-inputs/slate.json -Raw | ConvertFrom-Json | Where-Object rid -CEQ $env:HOST_RID
+        $archive = "build/ci-inputs/blobs/$($entry.sha256)"
+        if ((Get-FileHash $archive).Hash.ToLowerInvariant() -cne $entry.sha256) { throw 'Slate digest mismatch' }
+        $dest = (New-Item -Type Directory -Path build/tools/slate -Force).FullName
+        tar xf $archive -C $dest
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        "$dest/slate-$env:SLATE_VERSION-$env:HOST_RID/bin" >> $env:GITHUB_PATH
     - name: Install Linux build tools
       if: runner.os == 'Linux'
       shell: bash
@@ -98,9 +107,9 @@ runs:
       run: |
         $ErrorActionPreference = 'Stop'
         foreach ($name in @('re2c','lemon')) {
-          $lock = Get-Content "cmake/$name.lock.json" -Raw | ConvertFrom-Json
+          $lock = Get-Content "slates/dependencies/$name.lock.json" -Raw | ConvertFrom-Json
           $exe = if ($IsWindows) { "bin/$name.exe" } else { "bin/$name" }
-          $arguments = @("$env:VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py",'locked',"cmake/$name.lock.json",
+          $arguments = @("$env:VCPKG_CACHE_REPOSITORY_ROOT/scripts/restore-native-dependency.py",'locked',"slates/dependencies/$name.lock.json",
             '--destination',"build/dependencies/$name-host",'--archive',"build/ci-inputs/blobs/$($lock.sha256)",
             '--payload',"tools/$env:HOST_RID",'--executable',$exe,'--env-prefix',$name.ToUpperInvariant())
           if ($name -eq 'lemon') { $arguments += @('--require','share/lemon/lempar.c') }
@@ -143,18 +152,21 @@ runs:
         $vcpkg = Join-Path $env:VCPKG_ROOT 'vcpkg'
         $arguments = @('install',"--triplet=$env:TARGET_TRIPLET","--host-triplet=$env:HOST_TRIPLET",
           "--x-manifest-root=$env:GITHUB_WORKSPACE","--x-install-root=$env:VCPKG_INSTALLED_DIR")
-        if ($IsWindows) { & cmake/WithVs.cmd "$vcpkg.exe" @arguments }
+        if ($IsWindows) { & .github/ci/WithVs.cmd "$vcpkg.exe" @arguments }
         else { & $vcpkg @arguments }
         if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-    - uses: hendrikmuhs/ccache-action@5ebbd400eff9e74630f759d94ddd7b6c26299639 # v1.2
-      env:
-        CCACHE_COMPILERCHECK: content
-      with:
-        max-size: 2G
-        key: turbodb-v3-${{ inputs.profile }}-${{ inputs.preset }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('vcpkg*.json','presets/**/*.json') }}
-        update-package-index: true
-    - name: Select compiler cache for the complete graph
+    - name: Select restored roots for Slate
       shell: pwsh
+      env:
+        COMPILER: ${{ inputs.compiler }}
       run: |
-        "CMAKE_C_COMPILER_LAUNCHER=ccache" >> $env:GITHUB_ENV
-        "CMAKE_CXX_COMPILER_LAUNCHER=ccache" >> $env:GITHUB_ENV
+        "TURBODB_RE2C_ROOT=$env:RE2C_ROOT" >> $env:GITHUB_ENV
+        if ($env:COMPILER -eq 'msvc') {
+          foreach ($key in 'VCPKG_INSTALLED_DIR','SALTS_BASE_ROOT','CMETA_ROOT','SALTS_UTILS_ROOT','SALTS_CNET_ROOT') {
+            "TURBODB_MSVC_$key=$([Environment]::GetEnvironmentVariable($key))" >> $env:GITHUB_ENV
+          }
+        }
+        if ($env:COMPILER -eq 'ndk') {
+          "ANDROID_NDK_TOOLCHAIN_DIR=$env:ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64" >> $env:GITHUB_ENV
+        }
+        slate --version

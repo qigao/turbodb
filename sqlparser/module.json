@@ -38,10 +38,7 @@
             "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
             "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
           ],
-          "outputs": [
-            "$builddir/sqlparser/sqlparser_grammar_gen.c",
-            "$builddir/sqlparser/sqlparser_grammar_gen.h"
-          ],
+          "outputs": ["$builddir/sqlparser/sqlparser_grammar_gen.c", "$builddir/sqlparser/sqlparser_grammar_gen.h"],
           "args": ["-T${envPath:LEMON_ROOT}/share/lemon/lempar.c", "$builddir/sqlparser/sqlparser_grammar_gen.y"]
         },
         {
@@ -49,25 +46,6 @@
           "builtin": "copy",
           "inputs": ["$moduledir/src/grammar.y"],
           "outputs": ["$builddir/sqlparser/sqlparser_sqlite_grammar_gen.y"]
-        },
-        {
-          "name": "sqlparser_sqlite_grammar",
-          "tool": "lemon",
-          "inputs": [
-            "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.y",
-            "$moduledir/src/internal.h",
-            "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
-            "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
-          ],
-          "outputs": [
-            "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.c",
-            "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.h"
-          ],
-          "args": [
-            "-T${envPath:LEMON_ROOT}/share/lemon/lempar.c",
-            "-DSQLITE",
-            "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.y"
-          ]
         },
         {
           "name": "sql_lexer",
@@ -85,11 +63,82 @@
       "install": {
         "headers": [
           {
-            "from": "include/sqlparser/sqlparser.h",
-            "to": "include/sqlparser"
+            "from": "include",
+            "to": "include"
           }
         ]
-      }
+      },
+      "variants": [
+        {
+          "when": {
+            "config": [
+              "release",
+              "debug",
+              "debug-msvc",
+              "tests",
+              "debug-tests",
+              "tests-msvc",
+              "debug-tests-msvc",
+              "benchmark",
+              "asan-ubsan",
+              "tsan"
+            ]
+          },
+          "preTasks": [
+            {
+              "name": "sqlparser_sqlite_grammar",
+              "tool": "lemon",
+              "inputs": [
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.y",
+                "$moduledir/src/internal.h",
+                "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+                "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
+              ],
+              "outputs": [
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.c",
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.h"
+              ],
+              "args": [
+                "-T${envPath:LEMON_ROOT}/share/lemon/lempar.c",
+                "-DSQLITE",
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.y"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "config": "sqlite-limit"
+          },
+          "public": {
+            "defines": {
+              "SQLPARSER_SQLITE_ENABLE_UPDATE_DELETE_LIMIT": "1"
+            }
+          },
+          "preTasks": [
+            {
+              "name": "sqlparser_sqlite_grammar",
+              "tool": "lemon",
+              "inputs": [
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.y",
+                "$moduledir/src/internal.h",
+                "${envPath:LEMON_ROOT}/bin/lemon${host:exe}",
+                "${envPath:LEMON_ROOT}/share/lemon/lempar.c"
+              ],
+              "outputs": [
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.c",
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.h"
+              ],
+              "args": [
+                "-T${envPath:LEMON_ROOT}/share/lemon/lempar.c",
+                "-DSQLITE",
+                "-DSQLITE_ENABLE_UPDATE_DELETE_LIMIT",
+                "$builddir/sqlparser/sqlparser_sqlite_grammar_gen.y"
+              ]
+            }
+          ]
+        }
+      ]
     }
   }
 }

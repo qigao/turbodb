@@ -2,7 +2,7 @@
 
 独立 C11 SQL 解析模块，显式支持 MySQL / SQLite 两种方言的常用语法子集。
 使用 re2c 分词、仓库自带 Lemon 生成 LALR 解析器，输出只读 AST。
-CMake target 为 `sqlparser`，构建和安装后的别名均为
+Slate target 为 `sqlparser`，安装后的 CMake 消费接口为
 `TurboDB::SqlParser`，公开头文件为 `<sqlparser/sqlparser.h>`。
 
 ## 语法范围
@@ -437,7 +437,7 @@ MySQL 表选项继续使用赋值节点。CAST、COLLATE、PRAGMA、索引、视
 `sqlparser_document_destroy()` 才失效。无效 ID / span 返回 NULL，NULL 文档的
 列表和计数为空，destroy(NULL) 无操作。
 
-完整示例见 [examples/parse.c](examples/parse.c)，由 `BUILD_EXAMPLES` 控制构建。
+完整示例见 [examples/parse.c](examples/parse.c)，对应 Slate target `sqlparser_example`。
 默认执行输出两条语句的类型和源位置，也可传入 SQL；可选前缀 `--drivers/mysql` / `--sqlite`
 指定方言。例如 `sqlparser_example --sqlite "SELECT 'a'||'b'; PRAGMA cache_size"`。
 
@@ -507,27 +507,16 @@ Lemon 使用仓库 [lemon.c](../tools/lemon/lemon.c) 和 [lempar.c](../tools/lem
 
 ## 构建与验证
 
-在 VS 开发者命令行中，或先通过 `VsDevCmd.bat -arch=x64 -host_arch=x64` 建立环境：
+在仓库根目录运行默认语法及 SQLite 有限行写入扩展的正式测试：
 
-```text
-cmake --preset win-release-user
-cmake --build --preset win-release-user --target sqlparser_test sqlparser_failure_test sqlparser_dialect_test sqlparser_sqlite_extension_test sqlparser_corpus_test sqlparser_mysql_corpus_test sqlparser_benchmark sqlparser_example
-ctest --preset win-release-user -R "^sqlparser_" --output-on-failure
+```sh
+slate test --preset tests --filter sqlparser_
+slate test --preset tests-sqlite-limit --filter sqlparser_
 ```
 
-验证可选有限行写入扩展时，配置命令改为：
-
-```text
-cmake --preset win-release-user -DSQLPARSER_SQLITE_ENABLE_UPDATE_DELETE_LIMIT=ON
-```
-
-随后运行同一组 build/test 命令。切回默认语法时显式传 `OFF` 并重建；CMake 缓存会
-保留上次选择。构建/导出的 target 同时传播数值为 0 或 1 的同名宏，手动链接的消费者
-可用上述运行时查询函数确认库能力。测试分别覆盖 ON / OFF；原生 SQLite 测试依赖的
-编译开关独立判断，未启用该选项的引擎只做拒绝对照，不能作为扩展执行行为已验证的证据。
-
-生成的 C 和 token 头只写入 build tree。安装复用 TurboDBTargets，消费者链接
-`TurboDB::SqlParser`。开发环境依赖完整时可使用 `win-dev-user` 运行 ASan。
+两个 preset 分别向 SQLite Lemon 语法和公开能力宏传入对应设置，生成的源码和
+测试报告在各自构建目录中。安装包导出 `sqlparser` 供 Slate 消费，
+`TurboDB::SqlParser` 供 CMake 消费。
 
 测试覆盖常用语句及 AST 内容、优先级、UNION 排序归属、带长度且无 NUL 的输入、
 截断前缀、非法尾字符、原输入改写后的所有权、批次失败原子性、四项资源边界、
@@ -540,11 +529,10 @@ SQLite 批次并验证关键表达式结果；生产库不链接 SQLite3。
 ### SQLite 语料测试
 
 SQLite 方言语料位于 `sqlparser/sqlite-spec`。目录中存在 `.sql` 文件时，
-CMake 注册 `sqlparser_corpus_test`：
+Slate 运行 `sqlparser_corpus_test`：
 
 ```text
-cmake --build --preset win-release-user --target sqlparser_corpus_test
-ctest --preset win-release-user -R "^sqlparser_corpus_test$" --output-on-failure
+slate test --preset tests --filter sqlparser_corpus_test
 ```
 
 测试按原始字节和默认资源上限，将每个文件分别以两种方言作为完整批次解析，不改写 SQL。

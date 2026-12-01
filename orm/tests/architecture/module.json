@@ -9,14 +9,14 @@
       },
       "runtimeDeps": ["turbo_orm"],
       "test": {
-        "tool": "cmake",
+        "tool": "python",
         "name": "orm_core_dependencies",
         "timeout": 30,
         "labels": ["architecture", "local"],
         "args": [
-          "-DORM_OBJDUMP=${envPath:LLVM_MINGW_ROOT}/bin/llvm-objdump${host:exe}",
-          "-P",
-          "$moduledir/core_dependencies_test.cmake",
+          "$moduledir/core_dependencies_test.py",
+          "${envPath:LLVM_MINGW_ROOT}/bin/llvm-objdump${host:exe}",
+          "-p",
           "${artifact:turbo_orm}"
         ]
       }
@@ -30,11 +30,11 @@
       },
       "runtimeDeps": ["turbo_orm"],
       "test": {
-        "tool": "cmake",
+        "tool": "python",
         "name": "orm_core_dependencies",
         "timeout": 30,
         "labels": ["architecture", "local"],
-        "args": ["-P", "$moduledir/core_dependencies_test.cmake", "${artifact:turbo_orm}"]
+        "args": ["$moduledir/core_dependencies_test.py", "dumpbin", "/DEPENDENTS", "${artifact:turbo_orm}"]
       }
     },
     "orm_core_dependencies_linux": {
@@ -45,11 +45,11 @@
       },
       "runtimeDeps": ["turbo_orm"],
       "test": {
-        "tool": "cmake",
+        "tool": "python",
         "name": "orm_core_dependencies",
         "timeout": 30,
         "labels": ["architecture", "local"],
-        "args": ["-P", "$moduledir/core_dependencies_test.cmake", "${artifact:turbo_orm}"]
+        "args": ["$moduledir/core_dependencies_test.py", "readelf", "-d", "${artifact:turbo_orm}"]
       }
     }
   }

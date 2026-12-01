@@ -1,5 +1,21 @@
 # 构建与性能排障记录
 
+## 2026-12-02 从 CMake 切换到 Slate 0.1.21
+
+- SDK 导出要求每个公开 include 路径及预编译链接库都有对应的安装映射。
+  仅在源码树中链接通过，仍可能在打包时失败。迁移后已将正式发布的 Slate
+  生成的 SDK 打包、解包到新路径，并检查七个公开包的所有相对路径。
+- Windows 上手工部署下游时，消费程序需要 SDK 的运行时 DLL。Flowie 原有清单
+  只复制 ORM DLL，启动时缺少 `libdata_bind.dll`。单靠 PATH 也未能加载
+  PostgreSQL 插件。把 SDK 的 `libdata_bind.dll` 与 `cnet.dll` 放到下游
+  测试程序旁后，`test_flowie_orm_runtime` 通过 10 个用例、84 个断言。
+- Windows 的 `tests-mingw` 和 `tests-msvc` 都注册了与旧 CTest 基线同名的
+  104 项，`--label local` 各通过 92 项。Studio 菜单测试在本机单跑耗时
+  65.98 秒，55 个用例全部通过，故只将该项限时从 60 秒调到 120 秒。
+- SQLite 的 1,028 个语料文件按测试构建时的目录内容枚举。
+  Ninja 每次核对列表，只有内容变动才改写头文件。已验证新增子目录中的用例、
+  删除用例和列表不变时的输出时间戳。
+
 ## Slate 的 Windows PostgreSQL 依赖与 Studio 资源
 
 - 只有链接成功不足以确认插件可以加载。Windows 的 Slate 配置显式指定同一

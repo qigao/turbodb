@@ -9,7 +9,7 @@
       "triplet": "x64-linux",
       "host_triplet": "x64-linux",
       "host": "linux-x64",
-      "preset": "ci-llvm-native-release-user",
+      "preset": "tests-linux-clang-x64",
       "test": true
     },
     {
@@ -21,7 +21,7 @@
       "triplet": "arm64-linux",
       "host_triplet": "arm64-linux",
       "host": "linux-arm64",
-      "preset": "ci-llvm-native-release-user",
+      "preset": "tests-linux-clang-arm64",
       "test": true
     },
     {
@@ -33,7 +33,7 @@
       "triplet": "x64-linux",
       "host_triplet": "x64-linux",
       "host": "linux-x64",
-      "preset": "ci-gcc-release-user",
+      "preset": "tests-linux-gcc-x64",
       "test": true
     },
     {
@@ -45,7 +45,7 @@
       "triplet": "arm64-osx",
       "host_triplet": "arm64-osx",
       "host": "macos-arm64",
-      "preset": "ci-llvm-native-release-user",
+      "preset": "tests-macos-arm64",
       "test": true
     },
     {
@@ -57,7 +57,7 @@
       "triplet": "x64-windows",
       "host_triplet": "x64-windows",
       "host": "windows-x64",
-      "preset": "ci-msvc-release-user",
+      "preset": "tests-msvc",
       "test": true
     },
     {
@@ -69,7 +69,7 @@
       "triplet": "qigao-x64-windows-llvm-mingw",
       "host_triplet": "qigao-x64-windows-llvm-mingw",
       "host": "windows-x64",
-      "preset": "ci-llvm-mingw-x64-release-user",
+      "preset": "tests-mingw",
       "test": true
     },
     {
@@ -81,7 +81,7 @@
       "triplet": "x64-android",
       "host_triplet": "x64-linux",
       "host": "linux-x64",
-      "preset": "ci-android-x64-release-user",
+      "preset": "release-android-x64",
       "test": false
     },
     {
@@ -93,7 +93,7 @@
       "triplet": "arm64-android",
       "host_triplet": "x64-linux",
       "host": "linux-x64",
-      "preset": "ci-android-arm64-release-user",
+      "preset": "release-android-arm64",
       "test": false
     },
     {
@@ -105,7 +105,7 @@
       "triplet": "x64-linux",
       "host_triplet": "x64-linux",
       "host": "linux-x64",
-      "preset": "llvm-native-asan-ubsan-user",
+      "preset": "asan-ubsan",
       "test": true
     },
     {
@@ -117,7 +117,7 @@
       "triplet": "x64-linux",
       "host_triplet": "x64-linux",
       "host": "linux-x64",
-      "preset": "llvm-native-tsan-user",
+      "preset": "tsan",
       "test": true
     }
   ]

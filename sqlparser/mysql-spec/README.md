@@ -108,11 +108,10 @@ DEFAULT(列名) 使用 CALL；正式测试另覆盖 UPDATE、REPLACE SET、字�
 
 ## 运行与维护
 
-在 VS 开发者命令行中使用仓库 presets：
+准备好 SDK 后，使用仓库的 Slate 测试 preset 运行正式语料测试。
 
 ```text
-cmake --build --preset win-release-user --target sqlparser_mysql_corpus_test
-ctest --preset win-release-user -R "^sqlparser_mysql_corpus_test$" --output-on-failure
+slate test --preset tests --target sqlparser_mysql_corpus_test
 ```
 
 报告为 `<build>/sqlparser/tests/mysql-spec-results.tsv`，逐条包含官方预期/错误、模式、

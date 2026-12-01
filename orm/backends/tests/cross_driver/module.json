@@ -66,10 +66,8 @@
         "name": "orm_runtime_coexistence",
         "labels": ["local"],
         "timeout": 30,
-        "tool": "cmake",
+        "tool": "test-with-plugins",
         "args": [
-          "-P",
-          "$root/cmake/RunSlateTest.cmake",
           "$target",
           "ORM_MYSQL_MOCK_PLUGIN",
           "${artifact:orm_coexistence_mysql_fixture}",

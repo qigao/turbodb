@@ -5,7 +5,7 @@
       "testOnly": true,
       "when": {
         "native": true,
-        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+        "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
       },
       "sources": {
         "files": ["test_redis_io_mock.c"]

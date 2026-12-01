@@ -29,14 +29,7 @@
           "cmeta_cstl",
           "turbodb_types"
         ],
-        "includeDirs": [
-          "../../include/orm",
-          "../../src/abi",
-          "../../src/flow",
-          "../../src/sql",
-          "../../src/driver",
-          "."
-        ],
+        "includeDirs": ["../../include/orm", "../../src/abi", "../../src/flow", "../../src/sql", "../../src/driver", "."],
         "defines": {
           "ORM_C_STATIC": null
         }
@@ -57,8 +50,50 @@
           "private": {
             "linkFlags": ["-Wl,-z,max-page-size=16384"]
           }
+        },
+        {
+          "when": {
+            "os": ["windows", "linux", "android"]
+          },
+          "install": {
+            "assets": [
+              {
+                "from": "$target",
+                "to": "lib/turbodb/drivers"
+              }
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "preTasks": [
+            {
+              "name": "module_filename",
+              "program": "ln",
+              "args": ["-sfn", "turbodb_driver_sqlite.dylib", "$builddir/plugins/turbodb_driver_sqlite.so"],
+              "outputs": ["$builddir/plugins/turbodb_driver_sqlite.so"]
+            }
+          ],
+          "install": {
+            "assets": [
+              {
+                "from": "$builddir/plugins/turbodb_driver_sqlite.so",
+                "to": "lib/turbodb/drivers"
+              }
+            ]
+          }
         }
-      ]
+      ],
+      "install": {
+        "assets": [
+          {
+            "from": "$vcpkg/share/sqlite3/copyright",
+            "to": "share/licenses/sqlite3"
+          }
+        ]
+      }
     }
   }
 }
