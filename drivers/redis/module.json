@@ -4,6 +4,7 @@
     "tedis": {
       "kind": "shared",
       "variants": [
+        {"when": {"os": "linux"}, "private": {"defines": {"_POSIX_C_SOURCE": "200809L"}}},
         {
           "when": {
             "os": "windows"
