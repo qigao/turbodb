@@ -109,6 +109,8 @@ Install Slate 0.1.21, Ninja, Python 3.12+ and pkgconf. Restore the pinned
 SDKs and generators listed below. Copy `.env.example` to `.env` and set the
 paths for your compiler and target. Slate reads this file directly. Process
 environment variables take precedence.
+The Linux and macOS Clang presets use `llvm-ar` for response-file support.
+On macOS the compiler and linker come from Xcode.
 
 ```sh
 slate doctor --preset tests

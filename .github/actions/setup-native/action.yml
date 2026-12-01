@@ -40,13 +40,16 @@ runs:
       run: |
         set -euo pipefail
         sudo apt-get update
-        sudo apt-get install --yes --no-install-recommends ninja-build pkg-config autoconf automake libtool
+        sudo apt-get install --yes --no-install-recommends ninja-build llvm pkg-config autoconf automake libtool
     - name: Install macOS build tools
       if: runner.os == 'macOS'
       shell: bash
       run: |
         set -euo pipefail
-        brew install ninja pkg-config autoconf automake libtool
+        brew install ninja llvm pkg-config autoconf automake libtool
+        mkdir "$RUNNER_TEMP/turbodb-archive-tools"
+        ln -s "$(brew --prefix llvm)/bin/llvm-ar" "$RUNNER_TEMP/turbodb-archive-tools/llvm-ar"
+        echo "$RUNNER_TEMP/turbodb-archive-tools" >> "$GITHUB_PATH"
     - name: Locate Windows developer tools
       if: runner.os == 'Windows'
       shell: pwsh
@@ -164,6 +167,12 @@ runs:
         COMPILER: ${{ inputs.compiler }}
       run: |
         "TURBODB_RE2C_ROOT=$env:RE2C_ROOT" >> $env:GITHUB_ENV
+        if ($IsWindows) {
+          # The verified pkgconf executable is named pkg-config.exe for vcpkg.
+          $bin = Split-Path $env:PKG_CONFIG
+          New-Item -ItemType HardLink -Path (Join-Path $bin 'pkgconf.exe') -Target $env:PKG_CONFIG | Out-Null
+          $bin >> $env:GITHUB_PATH
+        }
         if ($env:COMPILER -eq 'msvc') {
           foreach ($key in 'VCPKG_INSTALLED_DIR','SALTS_BASE_ROOT','CMETA_ROOT','SALTS_UTILS_ROOT','SALTS_CNET_ROOT') {
             "TURBODB_MSVC_$key=$([Environment]::GetEnvironmentVariable($key))" >> $env:GITHUB_ENV
