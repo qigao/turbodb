@@ -168,13 +168,14 @@ guard-page input bounds, output capacity and in-place lowering.
 #### Upstream dependency versions
 
 Select exact published versions through the parent environment or `.env`.
-The current set is [vcpkg-cache 0.1.3](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.3),
-[SaltsBase 0.1.8](https://github.com/qigao/salts-base/releases/tag/v0.1.8),
-[CMeta 0.1.7](https://github.com/qigao/cmeta/releases/tag/v0.1.7),
-[SaltsUtils 0.1.5](https://github.com/qigao/salts-utils/releases/tag/v0.1.5), and
-[CNet 0.1.15](https://github.com/qigao/salts-cnet/releases/tag/v0.1.15).
-`.env.example` lists the version variables and SDK roots; CI uses
-repository variables with the same names. The infrastructure checkout must
+The current set is [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
+[SaltsBase 0.1.11](https://github.com/qigao/salts-base/releases/tag/v0.1.11),
+[CMeta 0.1.12](https://github.com/qigao/cmeta/releases/tag/v0.1.12),
+[SaltsUtils 0.1.11](https://github.com/qigao/salts-utils/releases/tag/v0.1.11), and
+[CNet 0.1.22](https://github.com/qigao/salts-cnet/releases/tag/v0.1.22).
+`.env.example` lists the version variables and SDK roots. PR and push CI
+use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
+matched release set. The infrastructure checkout must
 match the selected release. Upgrades use separate versioned SDK directories.
 
 Select `SALTS_BASE_ROOT`, `CMETA_ROOT`, `SALTS_UTILS_ROOT`, `SALTS_CNET_ROOT`,
@@ -194,22 +195,40 @@ in SaltsCNet 0.1.14. Keep CNet and its Crypto runtime from the same release.
 Use a separate build directory after replacing the compiler or SDK set.
 
 The `local` label selects native tests that can run without a database service.
-Once the database environment is ready, use `slate test --preset tests --label e2e`.
+The Linux x64 CI profile also runs the ORM MySQL integration test against a
+loopback MySQL server with verified TLS. To run the other service-backed tests,
+set their connection variables and run `slate test --preset tests --label e2e`.
 
-The shared [SDK matrix](.github/ci/sdk-matrix.json) defines ten qualifications:
-Linux Clang x64/ARM64, Linux GCC x64, macOS Clang ARM64, Windows MSVC x64,
-Windows LLVM-MinGW x64, Android x64/ARM64, Linux Clang x64 ASan+UBSan, and
-Linux Clang x64 TSan. The eight native profiles run the Slate local suite after the full
-build; Android profiles cross-build, install, and verify every installed shared
-library's ELF LOAD alignment is at least 16 KiB. Android device execution and
-external database E2E are separate validation requirements.
+TurboDB 0.1.8 retains the nontransactional dynamic async ORM result materialization introduced in 0.1.7
+(`orm_query_start_async_result`, `orm_async_result_progress`,
+`orm_async_result_close`). It shares the bounded synchronous result accumulator
+and existing native cursor/WAIT contract, without reconstructing a CMeta row
+shape or retrying a failed query. A completed snapshot is transferred only after
+checked native disposal; close is a control-plane operation that may block.
+See [async query ownership](orm/stream-async.md).
+
+The shared [SDK matrix](.github/ci/sdk-matrix.json) defines seven production
+qualifications matching the CNet 0.1.22 published SDK set: Linux Clang x64/ARM64,
+macOS Clang ARM64, Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
+The five desktop profiles run the Slate local suite after the full build; Android
+profiles cross-build, install, and verify every installed shared library's ELF
+LOAD alignment is at least 16 KiB. Android device execution and live database
+E2E beyond the Linux x64 MySQL gate remain separate validation requirements.
+
+The previous 0.1.5 release also qualified GCC, MSVC, ASan+UBSan and TSan SDK
+variants. Those six variants are not qualified or published by this release:
+CNet 0.1.22 does not publish matching archives. Existing local build/test
+presets are retained for explicitly matched SDK sets, not as an implicit
+fallback to earlier releases or an uninstrumented sanitizer dependency.
+See #231 for restoring the additional qualification profiles when coherent
+upstream inputs are available.
 
 [`ci.yml`](.github/workflows/ci.yml) is the single workflow for PRs, master
 pushes and manual dispatch, including build and workflow changes. Windows
 Studio and its editor ABI checks belong to the same matrix. Successful jobs
 upload SDK TARs with provenance, Studio binaries and formal test reports as CI
-artifacts. Compiler names and sanitizer variants are explicit in archive
-profiles, keeping MSVC and LLVM-MinGW artifacts distinct. Release publication
+artifacts. Compiler names are explicit in archive profiles; the current release publishes
+only the seven matching configurations. Release publication
 is manual; CI does not create tags, GitHub Releases or package feed uploads.
 
 Clang sanitizer builds resolve runtime hooks from the final test/application
@@ -227,10 +246,10 @@ separate from restoring SDK archives. The installed SDK contains relocatable Sla
 inputs and runtime libraries. SDK TARs also record the restored dependency
 versions and digests in their provenance manifest.
 
-Keep repository variables synchronized with `.env.example`, including CNet
-0.1.15 and Utils 0.1.5, before queuing CI. Updating repository variables does not
-replace SDK inputs already selected by a running workflow; start a new complete
-workflow run after synchronization rather than reusing its prepared artifacts.
+Keep local SDK versions synchronized with `.env.example` and the pinned
+workflow inputs. Updating settings does not replace SDK inputs already selected
+by a running workflow; start a new complete workflow run rather than reusing
+prepared artifacts from a different dependency composition.
 
 Rebuild TurboDB, consumers, and driver plugins together for the split SDK ABI.
 `Salts::Core` comes from SaltsBase; `CMeta::CMeta`, `CMeta::CFlow`, `CMeta::CSTL`,
@@ -314,7 +333,7 @@ The dev component also includes pkg-config metadata and the existing
 `find_package(TurboDB CONFIG)` interface for CMake consumers. The latter
 uses the Salts and CMeta imported targets supplied by the consuming project.
 
-The project uses one build graph for local development and all ten CI profiles.
+The project uses one build graph for local development and all seven release profiles.
 Module-local Slate tasks own generated sources, test fixtures and install inputs.
 To roll back the build migration, restore the preceding build manifests and CI
 workflow together and use their matching SDKs in a separate build directory.
@@ -349,3 +368,18 @@ Raw driver state should not leak upward as application runtime identity.
 ---
 
 **Salts provides the typed systems foundation. TurboDB provides the storage semantics.**
+
+The 0.1.8 candidate qualifies the existing real MySQL TLS dynamic-result test
+using the released CMeta 0.1.12 monotonic delayed Owner Scheduler and matched
+SaltsUtils 0.1.11. No virtual clock in this production-owner test. Reuse the
+existing SDK restore and test targets; the new dependency set must pass the
+full native CI before release.
+
+TurboDB 0.1.9 candidate (#239) corrects the TEDIS sequential Publisher
+handoff for direct native waitable consumers. The next operation is staged
+until the existing CFlow ACK fence; runtime capacity follows the Actor's
+prepare/release ownership, not early VALUE encoding. No public API changes
+or automatic retries. CMeta 0.1.12, SaltsUtils 0.1.11, Base 0.1.11, CNet
+0.1.22 and cache 0.1.9 remain unchanged. The existing pool test uses actual
+WAIT wake edges and one runtime credit. Downstream qigao/turbowasm#469
+must requalify against the published SDK to confirm CI #967 is resolved.

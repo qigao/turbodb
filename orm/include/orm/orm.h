@@ -127,6 +127,7 @@ enum {
 typedef struct orm_connection orm_connection_t;
 typedef struct orm_query orm_query_t;
 typedef struct orm_result orm_result_t;
+typedef struct orm_async_result orm_async_result_t;
 typedef struct orm_transaction orm_transaction_t;
 typedef struct orm_metadata_snapshot orm_metadata_snapshot_t;
 typedef struct orm_execution_plan orm_execution_plan_t;
@@ -488,6 +489,37 @@ ORM_C_API orm_status_t ORM_C_CALL orm_query_execute(
 ORM_C_API orm_status_t ORM_C_CALL orm_query_execute_in_transaction(
     orm_query_t *query, orm_transaction_t *transaction,
     orm_result_t **out_result, orm_error_t *error);
+/* Nontransactional dynamic materialization on one calling owner. No fixed
+ * row descriptor, worker created by ORM core, synchronous fallback or replay.
+ * Start reserves the query and connection until close; the scheduler is
+ * borrowed and must outlive close. Each progress call consumes at most one
+ * cursor step. ROW means private accumulation, not a published partial result.
+ * WAIT borrows a waitable until its wake or cancellation. The caller arms it
+ * with CFlow, resumes only after wake, and cancels any armed wait before close.
+ * DONE means all rows and metadata were copied, not that native cleanup ended.
+ * On progress error the operation is terminal; close is still required.
+ * Close is a control-plane operation and may wait for native drain. It consumes
+ * the operation once; a successful DONE transfers the snapshot to out_result
+ * (or discards it if NULL). Closing early abandons the operation, not proof of
+ * no external effect. A failed operation/cleanup never publishes a snapshot. */
+typedef enum orm_async_result_step_kind {
+  ORM_ASYNC_RESULT_ROW = 0,
+  ORM_ASYNC_RESULT_WAIT,
+  ORM_ASYNC_RESULT_DONE
+} orm_async_result_step_kind;
+typedef struct orm_async_result_step {
+  orm_async_result_step_kind kind;
+  cflow_waitable waitable;
+} orm_async_result_step;
+ORM_C_API orm_status_t ORM_C_CALL orm_query_start_async_result(
+    orm_query_t *query, const orm_async_config_t *config,
+    orm_async_result_t **out_operation, orm_error_t *error);
+ORM_C_API orm_status_t ORM_C_CALL orm_async_result_progress(
+    orm_async_result_t *operation, orm_async_result_step *out_step,
+    orm_error_t *error);
+ORM_C_API orm_status_t ORM_C_CALL orm_async_result_close(
+    orm_async_result_t *operation, orm_result_t **out_result,
+    orm_error_t *error);
 ORM_C_API void ORM_C_CALL orm_result_destroy(orm_result_t *result);
 ORM_C_API orm_status_t ORM_C_CALL orm_result_row_count(
     const orm_result_t *result, uint64_t *out_count, orm_error_t *error);

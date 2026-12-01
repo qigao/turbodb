@@ -161,6 +161,20 @@ static uint64_t sqlite_plugin_affected_in_transaction(
   return affected;
 }
 
+static void materialized_wake(void *context) {
+  *(bool *)context = true;
+}
+
+/* Exercise the actual CFlow timer registration, not polling a fake receipt. */
+static void materialized_wait(cflow_scheduler *scheduler,
+    cflow_waitable *waitable) {
+  bool woke = false;
+  check_true(cflow_waitable_arm(waitable, (cflow_waker){materialized_wake, &woke}));
+  (void)cflow_scheduler_advance(scheduler, 1u);
+  check_true(woke);
+  sleep_ms(1u);
+}
+
 spec("SQLite runtime Plugin") {
   (void)ttest_config__;
   it("runs asynchronous rows through the real Plugin with demand and connection reuse") {
@@ -173,6 +187,94 @@ spec("SQLite runtime Plugin") {
     orm_disconnect(connection);
     check_equal(orm_runtime_close(runtime, &error), ORM_STATUS_OK);
     orm_runtime_release(runtime);
+  }
+
+  it("materializes dynamic async rows and empty metadata through the real Plugin") {
+    orm_error_t error; orm_error_init(&error);
+    orm_runtime_t *runtime = sqlite_plugin_runtime(&error);
+    orm_connection_t *connection = sqlite_plugin_connect(runtime, ":memory:", &error);
+    orm_connection_t *independent = sqlite_plugin_connect(runtime, ":memory:", &error);
+    cflow_scheduler scheduler = {0};
+    check_true(cflow_scheduler_test_init(&scheduler));
+    const orm_async_config_t async = {sizeof(async), &scheduler, 1u, 10000u};
+    const char *statements[] = {
+      "select 7 as id, X'0042' as payload, NULL as missing",
+      "select 7 as id, X'0042' as payload, NULL as missing where 0"
+    };
+    for (unsigned empty = 0u; empty < 2u; ++empty) {
+      orm_query_t *query = NULL;
+      orm_async_result_t *operation = NULL;
+      orm_result_t *result = NULL;
+      orm_async_result_step step;
+      check_equal(orm_raw(connection, orm_view(statements[empty]), &query, &error), ORM_STATUS_OK);
+      check_equal(orm_query_start_async_result(query, &async, &operation, &error), ORM_STATUS_OK);
+      check_equal(orm_async_result_progress(operation, &step, &error), ORM_STATUS_OK);
+      check_equal(step.kind, ORM_ASYNC_RESULT_WAIT);
+      check_equal(orm_query_close(query, &error), ORM_STATUS_BUSY);
+      check_equal(orm_connection_close(connection, &error), ORM_STATUS_BUSY);
+      check_equal(orm_query_execute(query, &result, &error), ORM_STATUS_BUSY);
+      check_null(result);
+      result = sqlite_plugin_execute(independent, "select 19 as id", &error);
+      int64_t number = 0;
+      check_equal(orm_result_get_int64(result, 0u, 0u, &number, &error), ORM_STATUS_OK);
+      check_equal(number, 19);
+      orm_result_destroy(result); result = NULL;
+      orm_query_release(query);
+      unsigned rows = 0u;
+      for (unsigned i = 0u; i < 10000u && step.kind != ORM_ASYNC_RESULT_DONE; ++i) {
+        if (step.kind == ORM_ASYNC_RESULT_WAIT) materialized_wait(&scheduler, &step.waitable);
+        check_equal(orm_async_result_progress(operation, &step, &error), ORM_STATUS_OK);
+        if (step.kind == ORM_ASYNC_RESULT_ROW) ++rows;
+      }
+      check_equal(step.kind, ORM_ASYNC_RESULT_DONE);
+      check_equal(rows, empty ? 0u : 1u);
+      check_equal(orm_async_result_close(operation, &result, &error), ORM_STATUS_OK);
+      check_not_null(result);
+      uint64_t count = 0u;
+      check_equal(orm_result_row_count(result, &count, &error), ORM_STATUS_OK);
+      check_equal(count, empty ? 0u : 1u);
+      check_equal(orm_result_column_count(result, &count, &error), ORM_STATUS_OK);
+      check_equal(count, 3u);
+      orm_string_view_t name = {0};
+      if (empty) {
+        check_equal(orm_result_column_name(result, 0u, &name, &error), ORM_STATUS_UNSUPPORTED);
+      } else {
+        orm_blob_t bytes = {0}; uint8_t is_null = 0u;
+        check_equal(orm_result_column_name(result, 1u, &name, &error), ORM_STATUS_OK);
+        check_equal(name.len, 7u); check_equal(memcmp(name.data, "payload", 7u), 0);
+        check_equal(orm_result_get_int64(result, 0u, 0u, &number, &error), ORM_STATUS_OK);
+        check_equal(number, 7);
+        check_equal(orm_result_get_blob(result, 0u, 1u, &bytes, &error), ORM_STATUS_OK);
+        check_equal(bytes.size, 2u);
+        const uint8_t expected[] = {0u, 0x42u};
+        check_equal(memcmp(bytes.data, expected, sizeof(expected)), 0);
+        check_equal(orm_result_is_null(result, 0u, 2u, &is_null, &error), ORM_STATUS_OK);
+        check_true(is_null);
+      }
+      orm_result_destroy(result);
+    }
+    orm_query_t *query = NULL;
+    orm_async_result_t *operation = NULL;
+    orm_async_result_step step;
+    orm_result_t *result = NULL;
+    check_equal(orm_raw(connection, orm_view("select 42 as id"), &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_start_async_result(query, &async, &operation, &error), ORM_STATUS_OK);
+    check_equal(orm_async_result_progress(operation, &step, &error), ORM_STATUS_OK);
+    check_equal(step.kind, ORM_ASYNC_RESULT_WAIT);
+    bool woke = false;
+    check_true(cflow_waitable_arm(&step.waitable, (cflow_waker){materialized_wake, &woke}));
+    cflow_waitable_cancel(&step.waitable);
+    orm_query_release(query);
+    orm_connection_release(connection);
+    orm_connection_release(independent);
+    check_equal(orm_runtime_close(runtime, &error), ORM_STATUS_BUSY);
+    check_equal(orm_async_result_close(operation, &result, &error), ORM_STATUS_OK);
+    check_null(result);
+    (void)cflow_scheduler_advance(&scheduler, 1u);
+    check_false(woke);
+    check_equal(orm_runtime_close(runtime, &error), ORM_STATUS_OK);
+    orm_runtime_release(runtime);
+    cflow_scheduler_destroy(&scheduler);
   }
 
   it("retains the query connection and Plugin until a pending async Publisher is destroyed") {

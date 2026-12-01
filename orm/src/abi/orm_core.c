@@ -236,7 +236,7 @@ static void orm_connection_end_native(orm_connection_t *connection,
   sync_mutex_lock(&connection->owner.mutex);
   if (!connection->native_active) abort();
   /* Record failure before making the slot available to another native call. */
-  if (status == ORM_STATUS_COMMIT_UNKNOWN ||
+  if (status == ORM_STATUS_CLEANUP_FAILED || status == ORM_STATUS_COMMIT_UNKNOWN ||
       (status == ORM_STATUS_CONNECTION_ERROR && connection->failure == ORM_STATUS_OK))
     connection->failure = status;
   sync_mutex_unlock(&connection->owner.mutex);
@@ -1225,6 +1225,161 @@ release:
   return status;
 }
 
+/* Dynamic async materialization has the same native admission interval as
+ * synchronous materialization, but retains it across WAIT. Different logical
+ * connections can progress independently on the same owner. */
+struct orm_async_result {
+  orm_query_t *query;
+  orm_row_cursor cursor;
+  orm_result_t *result;
+  bool terminal;
+  bool complete;
+};
+
+static bool orm_async_config_valid(const orm_async_config_t *config) {
+  return config != NULL && config->struct_size == sizeof(*config) &&
+      cflow_scheduler_valid(config->scheduler) &&
+      cflow_scheduler_has(config->scheduler, CMETA_SCHED_CAP_DELAYED) &&
+      !cflow_scheduler_has(config->scheduler, CMETA_SCHED_CAP_CONCURRENT) &&
+      config->poll_interval_ticks != 0u && config->timeout_ticks != 0u;
+}
+
+orm_status_t ORM_C_CALL orm_query_start_async_result(
+    orm_query_t *query, const orm_async_config_t *config,
+    orm_async_result_t **out_operation, orm_error_t *error) {
+  if (out_operation != NULL) *out_operation = NULL;
+  if (out_operation == NULL || query == NULL || !orm_async_config_valid(config)) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "invalid async materialization request");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  orm_status_t status = orm_owner_admit(&query->owner);
+  if (status != ORM_STATUS_OK) {
+    orm_error_set(error, status, "query cannot admit asynchronous materialization");
+    return status;
+  }
+  orm_connection_t *connection = query->connection;
+  status = orm_connection_begin_native(connection, error);
+  if (status != ORM_STATUS_OK) {
+    orm_query_release_execution(query);
+    return status;
+  }
+  orm_async_result_t *operation = NULL;
+  if (query->plan.kind != ORM_QUERY_SELECT &&
+      !(query->plan.kind == ORM_QUERY_RAW && orm_query_returns_rows(&query->plan))) {
+    status = ORM_STATUS_INVALID_ARGUMENT;
+    orm_error_set(error, status, "async materialization requires a row query");
+    goto failed;
+  }
+  if (connection->backend.ops->open_async_cursor == NULL) {
+    status = ORM_STATUS_UNSUPPORTED;
+    orm_error_set(error, status, "driver has no async query support");
+    goto failed;
+  }
+  operation = calloc(1u, sizeof(*operation));
+  if (operation == NULL) {
+    status = ORM_STATUS_OUT_OF_MEMORY;
+    orm_error_set(error, status, NULL);
+    goto failed;
+  }
+  operation->query = query;
+  status = orm_result_create(&connection->limits, &operation->result, error);
+  if (status != ORM_STATUS_OK) goto failed;
+  status = connection->backend.ops->open_async_cursor(connection->backend.context,
+      &query->plan, &connection->limits, config, &operation->cursor, error);
+  if (status != ORM_STATUS_OK) goto failed;
+  if (!orm_row_cursor_valid(&operation->cursor)) {
+    orm_row_cursor_dispose(&operation->cursor);
+    status = ORM_STATUS_INTERNAL_ERROR;
+    orm_error_set(error, status, "ORM backend returned an invalid cursor");
+    goto failed;
+  }
+  *out_operation = operation;
+  orm_error_set(error, ORM_STATUS_OK, NULL);
+  return ORM_STATUS_OK;
+failed:
+  if (operation != NULL) {
+    orm_result_destroy(operation->result);
+    free(operation);
+  }
+  orm_query_release_execution(query);
+  orm_connection_end_native(connection, status);
+  return status;
+}
+
+orm_status_t ORM_C_CALL orm_async_result_progress(
+    orm_async_result_t *operation, orm_async_result_step *out_step,
+    orm_error_t *error) {
+  if (operation == NULL || out_step == NULL) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, NULL);
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  if (operation->terminal) {
+    orm_error_set(error, ORM_STATUS_INVALID_STATE, "async materialization is terminal");
+    return ORM_STATUS_INVALID_STATE;
+  }
+  *out_step = (orm_async_result_step){0};
+  orm_connection_t *connection = operation->query->connection;
+  orm_row_cursor_step step;
+  orm_status_t status = orm_result_step(operation->result, &connection->limits,
+      &operation->cursor, &step, error);
+  if (status == ORM_STATUS_OK && step.kind == ORM_ROW_CURSOR_WAIT &&
+      !cflow_waitable_valid(&step.waitable)) {
+    status = ORM_STATUS_INTERNAL_ERROR;
+    orm_error_set(error, status, "driver returned WAIT without a valid waitable");
+  }
+  if (status != ORM_STATUS_OK) {
+    operation->terminal = true;
+    if (status == ORM_STATUS_COMMIT_UNKNOWN) orm_connection_mark_unknown(connection);
+    else orm_connection_record_native_error(connection, status);
+    return status;
+  }
+  switch (step.kind) {
+    case ORM_ROW_CURSOR_ROW:
+      out_step->kind = ORM_ASYNC_RESULT_ROW;
+      break;
+    case ORM_ROW_CURSOR_WAIT:
+      out_step->kind = ORM_ASYNC_RESULT_WAIT;
+      out_step->waitable = step.waitable;
+      break;
+    case ORM_ROW_CURSOR_ROW_AND_DONE:
+    case ORM_ROW_CURSOR_DONE:
+      operation->terminal = operation->complete = true;
+      out_step->kind = ORM_ASYNC_RESULT_DONE;
+      break;
+    default: abort(); /* orm_result_step already rejected invalid states. */
+  }
+  orm_error_set(error, ORM_STATUS_OK, NULL);
+  return ORM_STATUS_OK;
+}
+
+orm_status_t ORM_C_CALL orm_async_result_close(
+    orm_async_result_t *operation, orm_result_t **out_result,
+    orm_error_t *error) {
+  if (out_result != NULL) *out_result = NULL;
+  if (operation == NULL) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, NULL);
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  orm_query_t *query = operation->query;
+  orm_connection_t *connection = query->connection;
+  orm_error_t cleanup_error;
+  orm_error_init(&cleanup_error);
+  orm_status_t status = ORM_STATUS_OK;
+  if (!operation->complete || operation->cursor.cancel_checked != NULL)
+    status = orm_row_cursor_cancel_native(&operation->cursor, &cleanup_error);
+  orm_row_cursor_dispose(&operation->cursor);
+  if (status == ORM_STATUS_OK && operation->complete && out_result != NULL) {
+    *out_result = operation->result;
+    operation->result = NULL;
+  }
+  orm_result_destroy(operation->result);
+  free(operation);
+  orm_query_release_execution(query);
+  orm_connection_end_native(connection, status);
+  orm_error_set(error, status, cleanup_error.message);
+  return status;
+}
+
 orm_status_t ORM_C_CALL orm_query_execute(orm_query_t *query,
     orm_result_t **out_result, orm_error_t *error) {
   return orm_execute_materialized(query, NULL, out_result, error);
@@ -1909,12 +2064,7 @@ orm_status_t ORM_C_CALL orm_query_open_async_flow(
     orm_query_t *query, const orm_flow_config_t *config,
     const orm_async_config_t *async_config,
     cflow_publisher *out_publisher, orm_error_t *error) {
-  if (query == NULL || query->connection == NULL || async_config == NULL ||
-      async_config->struct_size != sizeof(*async_config) ||
-      !cflow_scheduler_valid(async_config->scheduler) ||
-      !cflow_scheduler_has(async_config->scheduler, CMETA_SCHED_CAP_DELAYED) ||
-      cflow_scheduler_has(async_config->scheduler, CMETA_SCHED_CAP_CONCURRENT) ||
-      async_config->poll_interval_ticks == 0u || async_config->timeout_ticks == 0u) {
+  if (query == NULL || query->connection == NULL || !orm_async_config_valid(async_config)) {
     orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "invalid single-owner async scheduler or bounds");
     return ORM_STATUS_INVALID_ARGUMENT;
   }

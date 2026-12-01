@@ -6,6 +6,22 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      vcpkg_cache_version:
+        description: vcpkg-cache release version
+        type: string
+      salts_base_version:
+        description: salts-base release version
+        type: string
+      cmeta_version:
+        description: cmeta release version
+        type: string
+      salts_utils_version:
+        description: salts-utils release version
+        type: string
+      salts_cnet_version:
+        description: salts-cnet release version
+        type: string
 
 concurrency:
   group: turbodb-ci-${{ github.event.pull_request.number || github.ref }}
@@ -18,11 +34,11 @@ permissions:
 env:
   SLATE_VERSION: '0.1.21'
   GH_TOKEN: ${{ github.token }}
-  VCPKG_CACHE_VERSION: ${{ vars.VCPKG_CACHE_VERSION }}
-  SALTS_BASE_VERSION: ${{ vars.SALTS_BASE_VERSION }}
-  CMETA_VERSION: ${{ vars.CMETA_VERSION }}
-  SALTS_UTILS_VERSION: ${{ vars.SALTS_UTILS_VERSION }}
-  SALTS_CNET_VERSION: ${{ vars.SALTS_CNET_VERSION }}
+  VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
+  SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.11' }}
+  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.12' }}
+  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.11' }}
+  SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.22' }}
 
 jobs:
   prepare:
@@ -52,8 +68,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $matrix = Get-Content .github/ci/sdk-matrix.json -Raw | ConvertFrom-Json
-          if ($matrix.include.Count -ne 10 -or @($matrix.include.id | Sort-Object -Unique).Count -ne 10) {
-            throw 'Exactly ten distinct SDK qualifications are required'
+          if ($matrix.include.Count -ne 7 -or @($matrix.include.id | Sort-Object -Unique).Count -ne 7) {
+            throw 'Expected seven distinct production profiles matching the published CNet SDK matrix'
           }
           foreach ($key in @('VCPKG_CACHE_VERSION','SALTS_BASE_VERSION','CMETA_VERSION','SALTS_UTILS_VERSION','SALTS_CNET_VERSION')) {
             if ([Environment]::GetEnvironmentVariable($key) -cnotmatch '^\d+\.\d+\.\d+$') {
@@ -114,7 +130,7 @@ jobs:
           $records = @()
           foreach ($p in $packages) {
             $repository = "qigao/$($p.repo)"
-            Write-Host "Verifying $repository $($p.version) for all ten profiles"
+            Write-Host "Verifying $repository $($p.version) for all $($matrix.include.Count) profiles"
             $release = Api "repos/$repository/releases/tags/v$($p.version)"
             if ($release.draft -or $release.prerelease -or !$release.published_at -or $release.tag_name -cne "v$($p.version)") {
               throw "Expected a published stable release: $repository"
@@ -131,18 +147,32 @@ jobs:
               $tree = $manifest.sourceTree
               if ($manifest.ci.conclusion -cne 'success') { throw 'SDK manifest records an unsuccessful producer' }
               if ($p.repo -eq 'cmeta' -and $manifest.cmakePackage -cne $p.package) { throw 'CMeta package mismatch' }
+            } elseif ($p.repo -eq 'salts-cnet') {
+              # CNet's published manifest binds the recorded run and attempt to the tag.
+              if ($manifest.schema -ne 1 -or $manifest.tag -cne $release.tag_name -or
+                  "$($manifest.ci.runId)" -cnotmatch '^[1-9][0-9]*$' -or
+                  "$($manifest.ci.runAttempt)" -cnotmatch '^[1-9][0-9]*$' -or
+                  $manifest.base_version -cne $env:SALTS_BASE_VERSION -or
+                  $manifest.cache_version -cne $env:VCPKG_CACHE_VERSION) { throw 'CNet release manifest identity/composition mismatch' }
+              $producerId = $manifest.ci.runId
+              $producerUrl = "https://github.com/$repository/actions/runs/$producerId"
+              $tree = (Api "repos/$repository/git/commits/$($manifest.commit)").tree.sha
             } else {
               if ($manifest.schema -ne 1) { throw 'Invalid SDK manifest schema' }
               $producerId = $manifest.producer_run
               $producerUrl = $manifest.producer_url
               $tree = $manifest.tree
-              if ($p.repo -eq 'salts-cnet' -and $manifest.cmake_package -cne $p.package) { throw 'CNet package mismatch' }
             }
             $tag = (Api "repos/$repository/git/ref/tags/v$($p.version)").object
             if ($tag.type -ceq 'tag') { $tag = (Api "repos/$repository/git/tags/$($tag.sha)").object }
             if ($tag.type -cne 'commit' -or $tag.sha -cne $manifest.commit) { throw "Release tag/manifest source mismatch: $repository" }
-            $producer = Api "repos/$repository/actions/runs/$producerId"
-            if ($producer.conclusion -cne 'success' -or $producer.html_url -cne $producerUrl) { throw "Unqualified producer: $repository" }
+            $producer = if ($p.repo -eq 'salts-cnet') {
+              Api "repos/$repository/actions/runs/$producerId/attempts/$($manifest.ci.runAttempt)"
+            } else { Api "repos/$repository/actions/runs/$producerId" }
+            if ($producer.conclusion -cne 'success' -or "$($producer.id)" -cne "$producerId" -or
+                $producer.html_url -cne $producerUrl) { throw "Unqualified producer: $repository" }
+            if ($p.repo -eq 'salts-cnet' -and ($producer.head_sha -cne $manifest.commit -or
+                $producer.run_attempt -ne [int]$manifest.ci.runAttempt)) { throw 'CNet producer source/attempt mismatch' }
             # A merged release may have a different commit with the same qualified source tree.
             foreach ($source in @($manifest.commit,$producer.head_sha) + @($manifest.sdks | ForEach-Object {
               if ($_.checkout) { $_.checkout }
@@ -153,6 +183,9 @@ jobs:
             if ($p.repo -eq 'salts-base') {
               if ($manifest.name -cne 'SaltsBase' -or $manifest.dependencies.release -cne "v$env:VCPKG_CACHE_VERSION") { throw 'Base/cache composition mismatch' }
             } elseif ($p.repo -in @('cmeta','salts-utils')) {
+              if ($p.repo -eq 'salts-utils' -and $manifest.dependencies.CMeta -cne $env:CMETA_VERSION) {
+                throw 'SaltsUtils CMeta composition mismatch'
+              }
               if ($manifest.dependencies.SaltsBase -cne $env:SALTS_BASE_VERSION -or $manifest.dependencies.'vcpkg-cache' -cne $env:VCPKG_CACHE_VERSION) {
                 throw "Base/cache composition mismatch: $repository"
               }
@@ -162,8 +195,16 @@ jobs:
               $sdks = @($manifest.sdks | Where-Object { $_.platform -ceq $profile -or $_.profile -ceq $profile })
               if ($sdks.Count -ne 1) { throw "$repository $($p.version) must publish one SDK for $profile" }
               $sdk = $sdks[0]
-              if ($p.repo -eq 'salts-cnet' -and ($sdk.sdk_manifest.base_version -cne $env:SALTS_BASE_VERSION -or $sdk.sdk_manifest.cache_version -cne $env:VCPKG_CACHE_VERSION)) {
-                throw 'CNet dependency composition mismatch'
+              if ($p.repo -eq 'salts-cnet') {
+                $embedded = $sdk.sdk_manifest
+                if ($embedded.schema -ne 1 -or $embedded.version -cne $p.version -or
+                    $embedded.source -cne $manifest.commit -or $embedded.profile -cne $entry.cnet -or
+                    $embedded.triplet -cne $entry.triplet -or $embedded.compiler -cne $entry.compiler -or
+                    $embedded.native_tests -ne $entry.test -or
+                    $embedded.base_version -cne $env:SALTS_BASE_VERSION -or
+                    $embedded.cache_version -cne $env:VCPKG_CACHE_VERSION -or
+                    $sdk.file -cne "salts-cnet-$($p.version)-$profile.tar" -or
+                    $sdk.sizeBytes -le 0) { throw 'CNet SDK identity/composition mismatch' }
               }
               $name = if ($sdk.file) { $sdk.file } else { $sdk.asset }
               $asset = Asset $release $name
@@ -192,12 +233,15 @@ jobs:
           }
           $contract = Get-Content "$env:VCPKG_CACHE_REPOSITORY_ROOT/compiler-contracts/release-obfuscation.json" -Raw | ConvertFrom-Json
           $compiler = $contract.sources.'llvm-mingw'
-          $asset = @($compiler.assets | Where-Object host -EQ 'windows-x64')
-          if ($asset.Count -ne 1) { throw 'One Windows compiler archive is required' }
-          @{schema=1; source=@{kind='url'; url="https://github.com/$($compiler.repository)/releases/download/$($compiler.release_tag)/$($asset[0].name)"}; sha256=$asset[0].sha256} |
-            ConvertTo-Json -Depth 4 | Set-Content "$root/locks/windows-compiler.json" -Encoding utf8
-          & python $reader download "$root/locks/windows-compiler.json" --destination "$root/blobs"
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          foreach ($compilerHost in @($matrix.include | Where-Object compiler -EQ 'llvm-mingw' | Select-Object -ExpandProperty host -Unique)) {
+            $asset = @($compiler.assets | Where-Object host -EQ $compilerHost)
+            if ($asset.Count -ne 1) { throw "One Windows compiler archive is required for $compilerHost" }
+            $lockPath = "$root/locks/$compilerHost-compiler.json"
+            @{schema=1; source=@{kind='url'; url="https://github.com/$($compiler.repository)/releases/download/$($compiler.release_tag)/$($asset[0].name)"}; sha256=$asset[0].sha256} |
+              ConvertTo-Json -Depth 4 | Set-Content $lockPath -Encoding utf8
+            & python $reader download $lockPath --destination "$root/blobs"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           & git -C $env:VCPKG_CACHE_REPOSITORY_ROOT archive --format=tar HEAD --output ([IO.Path]::GetFullPath("$root/infrastructure.tar"))
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           "matrix=$($matrix | ConvertTo-Json -Depth 8 -Compress)" >> $env:GITHUB_OUTPUT
@@ -261,6 +305,10 @@ jobs:
           python .github/ci/test_report.py "build/$env:CI_PRESET/tests.log" "build/$env:CI_PRESET/tests.xml"
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           exit $result
+      - name: Run MySQL TLS integration test
+        if: matrix.id == 'linux-clang-x64'
+        shell: bash
+        run: bash .github/ci/mysql-live.sh
       - name: Install SDK
         run: slate install --preset $env:CI_PRESET --build-dir "build/$env:CI_PRESET" --components runtime,dev,symbols
       - name: Audit Linux ORM DSO closure
@@ -287,12 +335,14 @@ jobs:
           }
       - name: Inspect native Windows Studio editor ABI
         if: matrix.compiler == 'llvm-mingw'
+        env:
+          EXPECTED_PE_MACHINE: ${{ matrix.host == 'windows-arm64' && 'IMAGE_FILE_MACHINE_ARM64' || 'IMAGE_FILE_MACHINE_AMD64' }}
         run: |
           $ErrorActionPreference = 'Stop'
           $bin = "build/$env:CI_PRESET/bin"
           foreach ($name in @('TurboDBStudio.exe','Scintilla.dll','Lexilla.dll')) {
             $headers = & "$env:LLVM_MINGW_ROOT/bin/llvm-readobj.exe" --file-headers "$bin/$name" | Out-String
-            if ($LASTEXITCODE -ne 0 -or $headers -notmatch 'IMAGE_FILE_MACHINE_AMD64') { throw "Invalid Studio PE ABI: $name" }
+            if ($LASTEXITCODE -ne 0 -or $headers -notmatch $env:EXPECTED_PE_MACHINE) { throw "Invalid Studio PE ABI: $name" }
           }
           $imports = & "$env:LLVM_MINGW_ROOT/bin/llvm-readobj.exe" --coff-imports "$bin/TurboDBStudio.exe" | Out-String
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -300,7 +350,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: matrix.compiler == 'llvm-mingw'
         with:
-          name: turbodb-studio-llvm-mingw-x64
+          name: turbodb-studio-${{ matrix.id }}
           path: build/${{ matrix.preset }}/bin/
           compression-level: 0
           if-no-files-found: error
@@ -339,7 +389,7 @@ jobs:
           if-no-files-found: warn
 
   result:
-    name: Ten SDK qualifications
+    name: SDK qualifications
     if: always()
     needs: [prepare, sdk]
     runs-on: ubuntu-24.04

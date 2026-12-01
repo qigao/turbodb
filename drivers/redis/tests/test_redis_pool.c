@@ -2,9 +2,11 @@
 
 #include "tinytest.h"
 #include "core/error.h"
+#include "core/clock.h"
 #include "threads/threads.h"
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #if defined(_WIN32)
@@ -111,28 +113,59 @@ static cflow_io_native_backend_kind redis_pool_test_backend(void) {
 #endif
 }
 
-static redis_pool_connect_step redis_pool_test_connect(redis_pool *pool,
-                                                       redis_io_runtime *runtime) {
+typedef struct redis_pool_test_signal {
+  sync_mutex_t mutex;
+  sync_cond_t cond;
+  bool ready;
+} redis_pool_test_signal;
+
+static void redis_pool_test_wake(void *user) {
+  redis_pool_test_signal *signal = (redis_pool_test_signal *)user;
+  sync_mutex_lock(&signal->mutex);
+  signal->ready = true;
+  sync_cond_signal(&signal->cond);
+  sync_mutex_unlock(&signal->mutex);
+}
+
+/* Consume the actual Publisher WAIT edge, not runtime-wide quiescence.
+   A result may arrive before ACK; the next CONNECT/SEND/RECV must stage
+   correctly even with exactly one native runtime admission credit. */
+static void redis_pool_test_wait(cflow_waitable *waitable) {
+  redis_pool_test_signal signal = {0};
+  const uint64_t deadline = hrtime() + UINT64_C(5000000000);
+  sync_mutex_init(&signal.mutex);
+  sync_cond_init(&signal.cond);
+  if (!signal.mutex || !signal.cond ||
+      !cflow_waitable_arm(waitable, (cflow_waker){redis_pool_test_wake, &signal}))
+    abort();
+  sync_mutex_lock(&signal.mutex);
+  while (!signal.ready) {
+    const uint64_t now = hrtime();
+    if (now >= deadline ||
+        sync_cond_timedwait(&signal.cond, &signal.mutex, deadline - now) != SALTS_OK)
+      abort();
+  }
+  sync_mutex_unlock(&signal.mutex);
+  sync_cond_destroy(&signal.cond);
+  sync_mutex_destroy(&signal.mutex);
+}
+
+static redis_pool_connect_step redis_pool_test_connect(redis_pool *pool) {
   redis_pool_connect_step step;
   do {
     step = redis_pool_connect_next(pool);
     if (step.kind == REDIS_POOL_CONNECT_WAIT)
-      check_equal(redis_io_runtime_wait_idle(runtime,
-                                             UINT64_C(5000000000)),
-                  SALTS_OK);
+      redis_pool_test_wait(&step.waitable);
   } while (step.kind == REDIS_POOL_CONNECT_WAIT);
   return step;
 }
 
-static redis_cflow_stream_step redis_pool_test_next(redis_pool_stream *stream,
-                                                    redis_io_runtime *runtime) {
+static redis_cflow_stream_step redis_pool_test_next(redis_pool_stream *stream) {
   redis_cflow_stream_step step;
   do {
     step = redis_pool_stream_next(stream);
     if (step.kind == REDIS_CFLOW_STREAM_WAIT)
-      check_equal(redis_io_runtime_wait_idle(runtime,
-                                             UINT64_C(5000000000)),
-                  SALTS_OK);
+      redis_pool_test_wait(&step.waitable);
   } while (step.kind == REDIS_CFLOW_STREAM_WAIT);
   return step;
 }
@@ -151,7 +184,7 @@ suite("drivers/redis CFlow connection pool") {
     redis_pool_test_server server = {0};
     redis_io_runtime runtime = {0};
     redis_io_runtime_config runtime_config = {
-        redis_pool_test_backend(), 4u, 4u};
+        redis_pool_test_backend(), 1u, 1u};
     redis_pool pool = {0};
     redis_pool_config config = REDIS_POOL_CONFIG_INIT;
     redis_pool_stream first = {0};
@@ -173,7 +206,7 @@ suite("drivers/redis CFlow connection pool") {
     config.port = port;
     config.connection_capacity = 1u;
     check_equal(redis_pool_init(&pool, &config), SALTS_OK);
-    connected = redis_pool_test_connect(&pool, &runtime);
+    connected = redis_pool_test_connect(&pool);
     check_equal(connected.kind, REDIS_POOL_CONNECT_DONE);
     check_equal(connected.status, SALTS_OK);
     check_equal(connected.connected_connections, 1u);
@@ -183,7 +216,7 @@ suite("drivers/redis CFlow connection pool") {
     check_equal(redis_pool_command_open(&pool, 1, ping, NULL, 1024u,
                                         &rejected),
                 SALTS_ENOBUFS);
-    step = redis_pool_test_next(&first, &runtime);
+    step = redis_pool_test_next(&first);
     check_equal(step.kind, REDIS_CFLOW_STREAM_ITEM);
     check_equal(step.item->type, REDIS_REPLY_STRING);
     check_equal(step.item->str, "PONG", 4u);
@@ -191,16 +224,16 @@ suite("drivers/redis CFlow connection pool") {
     check_equal(redis_pool_command_open(&pool, 1, ping, NULL, 1024u,
                                         &rejected),
                 SALTS_ENOBUFS);
-    step = redis_pool_test_next(&first, &runtime);
+    step = redis_pool_test_next(&first);
     check_equal(step.kind, REDIS_CFLOW_STREAM_DONE);
     check_equal(redis_pool_stream_destroy(&first), SALTS_OK);
 
     check_equal(redis_pool_command_open(&pool, 1, ping, NULL, 1024u, &second),
                 SALTS_OK);
-    step = redis_pool_test_next(&second, &runtime);
+    step = redis_pool_test_next(&second);
     check_equal(step.kind, REDIS_CFLOW_STREAM_ITEM);
     redis_reply_free(step.item);
-    step = redis_pool_test_next(&second, &runtime);
+    step = redis_pool_test_next(&second);
     check_equal(step.kind, REDIS_CFLOW_STREAM_DONE);
     check_equal(redis_pool_stream_destroy(&second), SALTS_OK);
 
@@ -226,7 +259,7 @@ suite("drivers/redis CFlow connection pool") {
     redis_pool_test_server server = {0};
     redis_io_runtime runtime = {0};
     redis_io_runtime_config runtime_config = {
-        redis_pool_test_backend(), 4u, 4u};
+        redis_pool_test_backend(), 1u, 1u};
     redis_pool pool = {0};
     redis_pool_config config = REDIS_POOL_CONFIG_INIT;
     redis_pool_stream cancelled = {0};
@@ -246,7 +279,7 @@ suite("drivers/redis CFlow connection pool") {
     config.port = port;
     config.connection_capacity = 1u;
     check_equal(redis_pool_init(&pool, &config), SALTS_OK);
-    connected = redis_pool_test_connect(&pool, &runtime);
+    connected = redis_pool_test_connect(&pool);
     check_equal(connected.kind, REDIS_POOL_CONNECT_DONE);
 
     check_equal(redis_pool_command_open(&pool, 1, ping, NULL, 1024u,
@@ -261,7 +294,7 @@ suite("drivers/redis CFlow connection pool") {
     check_equal(redis_pool_stream_cancel(&cancelled), SALTS_OK);
     check_equal(redis_pool_stream_destroy(&cancelled), SALTS_OK);
 
-    connected = redis_pool_test_connect(&pool, &runtime);
+    connected = redis_pool_test_connect(&pool);
     check_equal(connected.kind, REDIS_POOL_CONNECT_DONE);
     check_equal(connected.status, SALTS_OK);
     {
@@ -269,11 +302,11 @@ suite("drivers/redis CFlow connection pool") {
                                            &recovered);
       check_equal(opened, SALTS_OK);
       if (opened == SALTS_OK) {
-        step = redis_pool_test_next(&recovered, &runtime);
+        step = redis_pool_test_next(&recovered);
         check_equal(step.kind, REDIS_CFLOW_STREAM_ITEM);
         check_equal(step.item->type, REDIS_REPLY_STRING);
         redis_reply_free(step.item);
-        step = redis_pool_test_next(&recovered, &runtime);
+        step = redis_pool_test_next(&recovered);
         check_equal(step.kind, REDIS_CFLOW_STREAM_DONE);
         check_equal(redis_pool_stream_destroy(&recovered), SALTS_OK);
       }
