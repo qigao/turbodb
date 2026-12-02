@@ -1,0 +1,40 @@
+[
+{% if triple %}
+  {{ ("--target=" ~ triple) | tojson }},
+{% endif %}
+{% if sysroot %}
+  {{ ("--sysroot=" ~ sysroot) | tojson }},
+{% endif %}
+{% if shared %}
+  "-shared",
+{% if os == "linux" or os == "android" %}
+{% if os == "linux" and output_name == "libtedis.so" %}
+  "-Wl,-soname,libtedis.so.0",
+{% else %}
+  {{ ("-Wl,-soname," ~ output_name) | tojson }},
+{% endif %}
+{% endif %}
+{% endif %}
+{% if os == "android" or os == "linux" %}
+  "-Wl,--as-needed,-z,noexecstack,-z,relro,-z,now",
+{% endif %}
+{% if os == "linux" %}
+{# The bundled upstream shared libraries have no RUNPATH for their own dependencies. #}
+  "-Wl,--disable-new-dtags,-rpath,$ORIGIN:$ORIGIN/../lib",
+{% if output_name == "turbodb_driver_sqlite.so" or output_name == "turbodb_driver_postgresql.so" or output_name == "turbodb_driver_mysql.so" %}
+  "-Wl,-rpath,$ORIGIN/../..",
+{% endif %}
+{% endif %}
+  "-o", {{ output | tojson }}
+{% if lto == "thin" %}
+  , "-flto=thin"
+{% elif lto == "full" %}
+  , "-flto"
+{% endif %}
+{% if sanitizers %}
+  , {{ ("-fsanitize=" ~ sanitizers) | tojson }}
+{% endif %}
+{% for directory in lib_dirs %}
+  , {{ ("-L" ~ directory) | tojson }}
+{% endfor %}
+]

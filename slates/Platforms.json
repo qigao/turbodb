@@ -172,10 +172,10 @@
       "driver": "clang",
       "hostOs": "macos",
       "hostArch": "x64",
-      "cc": "clang",
-      "cxx": "clang++",
-      "ar": "ar",
-      "ld": "clang++"
+      "cc": "/usr/bin/clang",
+      "cxx": "/usr/bin/clang++",
+      "ar": "llvm-ar",
+      "ld": "/usr/bin/clang++"
     },
     "ndk-x64": {
       "driver": "clang",
@@ -209,10 +209,10 @@
       "driver": "clang",
       "hostOs": "macos",
       "hostArch": "arm64",
-      "cc": "clang",
-      "cxx": "clang++",
-      "ar": "ar",
-      "ld": "clang++"
+      "cc": "/usr/bin/clang",
+      "cxx": "/usr/bin/clang++",
+      "ar": "llvm-ar",
+      "ld": "/usr/bin/clang++"
     },
     "ndk-arm64": {
       "driver": "clang",

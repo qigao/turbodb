@@ -4,9 +4,9 @@
 
 Studio 通过固定 SHA-256 的正式发布源码归档使用
 [qigao/OpenWTL 0.1.2](https://github.com/qigao/OpenWTL/releases/tag/v0.1.2)，
-固定提交 `311b2dc361eea42cf6c821289133a99713298a74`，链接公开 target
-`OpenWTL::WTL`。归档不含本地补丁，由 `app/CMakeLists.txt` 的 CMake FetchContent
-恢复到 `build/<preset>/_deps/openwtl-src`；URL 和 SHA-256 是唯一事实源。
+固定提交 `311b2dc361eea42cf6c821289133a99713298a74`，由 `app/module.json` 的
+`openwtl` 目标恢复到构建目录。下载地址见 `slates/Tools.json`，归档摘要见
+`app/OpenWTL.sha256`。
 
 - 项目代码与构建集成：Apache-2.0，见归档根目录 `LICENSE`。
 - OpenATL 基础：MIT，见归档内 `third_party_licenses/OPENATL-MIT.txt`。
@@ -20,7 +20,7 @@ Studio 通过固定 SHA-256 的正式发布源码归档使用
 GmSSL 后端，不直接包含或链接 GmSSL。来源：
 [guanzhi/GmSSL](https://github.com/guanzhi/GmSSL/tree/v3.2.0)，许可 Apache-2.0；
 版本、补丁及后端许可由所选 SaltsCNet SDK 管理，部署该 SDK 的运行库时
-一并保留其许可材料。TurboDB SDK TAR 不重新分发这些上游运行库。
+一并保留其许可材料。Slate 安装将 SDK 随附的许可材料放在 `share/licenses/`。
 未纳入根构建图的私有 TidesSQL 源码仍有直接 GmSSL 引用，不能将其视为
 当前 TurboDB 的公开依赖或已验证模块。
 

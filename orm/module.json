@@ -6,7 +6,18 @@
       "variants": [
         {
           "when": {
-            "os": "linux"
+            "os": "linux",
+            "config": [
+              "release",
+              "debug",
+              "debug-msvc",
+              "tests",
+              "debug-tests",
+              "tests-msvc",
+              "debug-tests-msvc",
+              "benchmark",
+              "sqlite-limit"
+            ]
           },
           "private": {
             "linkFlags": ["-Wl,-z,defs"]
@@ -117,7 +128,8 @@
       "kind": "header_only",
       "public": {
         "deps": ["turbo_orm", "cmeta_cflow"]
-      }
+      },
+      "install": {}
     }
   }
 }

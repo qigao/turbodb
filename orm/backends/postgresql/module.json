@@ -32,14 +32,7 @@
           "cmeta_cstl",
           "turbodb_types"
         ],
-        "includeDirs": [
-          "../../include/orm",
-          "../../src/abi",
-          "../../src/flow",
-          "../../src/sql",
-          "../../src/driver",
-          "."
-        ],
+        "includeDirs": ["../../include/orm", "../../src/abi", "../../src/flow", "../../src/sql", "../../src/driver", "."],
         "defines": {
           "ORM_C_STATIC": null,
           "ORM_NATIVE_OWNER_CANDIDATE": null
@@ -51,7 +44,7 @@
             "os": "linux"
           },
           "private": {
-            "linkFlags": ["-Wl,--exclude-libs,ALL", "-Wl,-z,defs"]
+            "linkFlags": ["-Wl,--exclude-libs,ALL"]
           }
         },
         {
@@ -61,8 +54,69 @@
           "private": {
             "linkFlags": ["-Wl,-z,max-page-size=16384"]
           }
+        },
+        {
+          "when": {
+            "os": "linux",
+            "config": [
+              "release",
+              "debug",
+              "debug-msvc",
+              "tests",
+              "debug-tests",
+              "tests-msvc",
+              "debug-tests-msvc",
+              "benchmark",
+              "sqlite-limit"
+            ]
+          },
+          "private": {
+            "linkFlags": ["-Wl,-z,defs"]
+          }
+        },
+        {
+          "when": {
+            "os": ["windows", "linux", "android"]
+          },
+          "install": {
+            "assets": [
+              {
+                "from": "$target",
+                "to": "lib/turbodb/drivers"
+              }
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "preTasks": [
+            {
+              "name": "module_filename",
+              "program": "ln",
+              "args": ["-sfn", "turbodb_driver_postgresql.dylib", "$builddir/plugins/turbodb_driver_postgresql.so"],
+              "outputs": ["$builddir/plugins/turbodb_driver_postgresql.so"]
+            }
+          ],
+          "install": {
+            "assets": [
+              {
+                "from": "$builddir/plugins/turbodb_driver_postgresql.so",
+                "to": "lib/turbodb/drivers"
+              }
+            ]
+          }
         }
-      ]
+      ],
+      "install": {
+        "assets": [
+          {
+            "from": "$vcpkg/share/libpq/copyright",
+            "to": "share/licenses/libpq"
+          }
+        ]
+      }
     }
   }
 }

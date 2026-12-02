@@ -1,0 +1,35 @@
+[
+{% if triple %}
+  {{ ("--target=" ~ triple) | tojson }},
+{% endif %}
+{% if darwin_arch %}
+  "-arch", {{ darwin_arch | tojson }},
+{% endif %}
+{% if sysroot %}
+  {{ ("--sysroot=" ~ sysroot) | tojson }},
+{% endif %}
+{% if shared %}
+  "-dynamiclib",
+{% if output_name == "libtedis.dylib" %}
+  "-Wl,-install_name,@rpath/libtedis.0.dylib",
+{% else %}
+  {{ ("-Wl,-install_name,@rpath/" ~ output_name) | tojson }},
+{% endif %}
+{% endif %}
+  "-Wl,-rpath,@loader_path/../lib",
+{% if output_name == "turbodb_driver_sqlite.dylib" or output_name == "turbodb_driver_postgresql.dylib" or output_name == "turbodb_driver_mysql.dylib" %}
+  "-Wl,-rpath,@loader_path/../..",
+{% endif %}
+  "-o", {{ output | tojson }}
+{% if lto == "thin" %}
+  , "-flto=thin"
+{% elif lto == "full" %}
+  , "-flto"
+{% endif %}
+{% if sanitizers %}
+  , {{ ("-fsanitize=" ~ sanitizers) | tojson }}
+{% endif %}
+{% for directory in lib_dirs %}
+  , {{ ("-L" ~ directory) | tojson }}
+{% endfor %}
+]

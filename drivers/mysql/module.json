@@ -72,8 +72,15 @@
           {
             "from": "transaction_control.h",
             "to": "include/drivers/mysql"
+          },
+          {
+            "from": "wire/*.h",
+            "to": "include/drivers/mysql/wire"
           }
         ]
+      },
+      "options": {
+        "symbolVisibility": "hidden"
       }
     }
   }

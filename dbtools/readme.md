@@ -25,17 +25,15 @@ CmdParser 会加载工作目录的 `.env`，已有进程环境变量优先；插
 在 VS 开发环境中使用仓库 preset 构建：
 
 ```powershell
-cmake --preset win-release-user
-cmake --build --preset win-release-user --target dbtools
-$plugin = (Resolve-Path build/Msvc-Release/bin/turbodb_driver_sqlite.dll).Path
-build/Msvc-Release/bin/dbtools.exe --driver sqlite schema apply `
+slate install --preset release-msvc --target dbtools --prefix build/slate-stage
+$plugin = (Resolve-Path build/slate-stage/plugins/turbodb_driver_sqlite.dll).Path
+build/slate-stage/bin/dbtools.exe --driver sqlite schema apply `
   --plugin $plugin --database example.db `
   --file dbtools/tests/sqlite/fixtures/sqlite_schema.sql
 ```
 
 运行环境需要能找到已安装 Salts、SaltsUtils 及驱动所需的本机数据库动态库。
-CTest preset 已配置相应运行路径；直接运行工具时也要设置相同的 `PATH`
-（Linux 使用 `LD_LIBRARY_PATH`）。连接密钥继续通过 PostgreSQL 的
+使用上面的 Slate 安装目录可同时部署匹配的库和插件。连接密钥继续通过 PostgreSQL 的
 `--conninfo-env <变量名>` 传入，工具错误不输出连接串。
 
 既有 `schema apply` 参数、退出码、错误阶段和语句计数保持不变；运行时新增
@@ -46,12 +44,12 @@ CTest preset 已配置相应运行路径；直接运行工具时也要设置相�
 ## MySQL
 
 ```powershell
-cmake --build --preset win-release-user --target dbtools
+slate install --preset release-msvc --target dbtools --prefix build/slate-stage
 $env:MYSQL_SCHEMA_CONNECTION = @'
 {"host":"127.0.0.1","port":3306,"username":"schema_user","password":"replace-me","database":"app","ca_file":"C:/certs/ca.pem","server_name":"db.example","timeout_ms":10000}
 '@
-$plugin = (Resolve-Path build/Msvc-Release/bin/turbodb_driver_mysql.dll).Path
-build/Msvc-Release/bin/dbtools.exe --driver drivers/mysql schema apply `
+$plugin = (Resolve-Path build/slate-stage/plugins/turbodb_driver_mysql.dll).Path
+build/slate-stage/bin/dbtools.exe --driver drivers/mysql schema apply `
   --plugin $plugin --conninfo-env MYSQL_SCHEMA_CONNECTION --file schema.sql
 ```
 
@@ -101,29 +99,13 @@ ORM 和 CLI 实现。`TurboDB::SchemaABI` 只发布头文件与 Salts Plugin ABI
 
 ## 构建、安装与验证
 
-`TURBODB_BUILD_DBTOOLS` 和 `TURBODB_BUILD_ORM` 保持独立。
-同时开启时，构建工具目标也会构建对应驱动；安装 `dbtools` component 会包含
-工具、SQLite/PostgreSQL/MySQL 驱动及它们依赖的 ORM 核心。
-仅构建 dbtools 时不构建 ORM，运行时通过上述路径配置使用已有驱动及其依赖。
-纯工具构建关闭测试后不需要 SQLite/libpq 开发包；原生后端测试仍需要这些包。
+在仓库根目录使用与依赖匹配的 preset。安装目录下的 `bin/dbtools` 通过
+`--plugin` 加载 `plugins/` 中的驱动。外部服务参数见上面的数据库示例。
 
-驱动作为 CMake MODULE 安装在 `${CMAKE_INSTALL_LIBDIR}/turbodb/drivers`
-（Windows 默认也是 `lib/turbodb/drivers`）。依赖库仍由部署环境提供。
-schema ABI 头文件安装在 `include/turbodb/schema`，归属 `SchemaABI` component。
-
-```powershell
-cmake --preset win-release-user
-cmake --build --preset win-release-user
-ctest --preset win-release-user -R "^dbtool_"
+```sh
+slate test --preset tests --label local --filter dbtool
+slate install --preset release --prefix build/slate-stage
 ```
-
-Windows 本地构建统一使用 `win-dev-user` / `win-release-user`，按 target 或
-CTest 过滤器选择工具和测试，不再提供独立的 dbtools / PostgreSQL 预设。
-
-测试覆盖原生 SQL 行为、SQLite 事务回滚、PostgreSQL 多结果排空、插件 ABI 和
-契约拒绝、模块身份、lease 与可重试关闭；完整配置还直接消费真实 ORM 驱动。
-PostgreSQL E2E 使用 `TURBODB_DBTOOLS_PG_TEST_CONNINFO`；仅工具配置运行 E2E 时还
-须提供 `TURBODB_POSTGRESQL_PLUGIN`。E2E 会修改测试数据库，只应指向专用测试实例。
 
 ## 设计决策与迁移
 
@@ -144,8 +126,8 @@ MySQL 新增 `mysql_session_execute_script`，独立的脚本 action 复用原�
 迁移时先部署带 schema 导出的驱动，再更新工具并配置路径，验证后替换旧工具。
 回滚需恢复旧工具与其静态后端构建；数据库格式没有变化，无需数据迁移。
 
-三个独立 CLI 入口现已合并为 `dbtools/main.c` 和一个 `dbtools` CMake target。
+三个独立 CLI 入口现已合并为 `dbtools/main.c` 和一个 `dbtools` Slate target。
 部署时用 `dbtools` 替换 `turbodb-sqlite`、`turbodb-postgresql`、`turbodb-drivers/mysql`，
 分别在原 `schema apply` 前加入 `--driver sqlite`、`--driver pg`、`--driver drivers/mysql`。
 驱动仍在 ORM 模块内，工具按选择器加载同一 schema 导出；不改变插件 ABI、
-SQL 执行语义或数据库格式。回滚此入口合并时成套恢复原入口和 CMake 定义。
+SQL 执行语义或数据库格式。回滚此入口合并时成套恢复原入口和构建定义。

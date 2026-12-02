@@ -57,4 +57,4 @@ export ORM_MYSQL_HOST=127.0.0.1 ORM_MYSQL_PORT=3306
 export ORM_MYSQL_DATABASE=tdbci_a ORM_MYSQL_DATABASE_B=tdbci_b
 export ORM_MYSQL_USER=tdbci ORM_MYSQL_PASSWORD=tdbci_fixture
 export ORM_MYSQL_CA_FILE="$tls/ca.pem" ORM_MYSQL_SERVER_NAME=localhost
-ctest --preset "$CI_PRESET" -R '^orm_mysql_driver_live$' --no-tests=error --output-on-failure
+slate test --preset "$CI_PRESET" --build-dir "build/$CI_PRESET" --target orm_mysql_driver_live_test

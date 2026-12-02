@@ -1,8 +1,0 @@
-option(BUILD_TESTS "Build the formal test suite" OFF)
-option(BUILD_BENCHMARK "Build benchmarks" OFF)
-option(BUILD_EXAMPLE "Build example programs" OFF)
-option(ENABLE_SANITIZER_ADDRESS "Enable AddressSanitizer" OFF)
-option(ENABLE_SANITIZER_UNDEFINED "Enable UndefinedBehaviorSanitizer" OFF)
-option(ENABLE_SANITIZER_LEAK "Enable LeakSanitizer" OFF)
-option(ENABLE_SANITIZER_THREAD "Enable ThreadSanitizer" OFF)
-option(ENABLE_SANITIZER_MEMORY "Enable MemorySanitizer" OFF)

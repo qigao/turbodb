@@ -32,11 +32,12 @@ permissions:
   packages: read
 
 env:
+  SLATE_VERSION: '0.1.21'
   GH_TOKEN: ${{ github.token }}
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.11' }}
   CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.12' }}
-  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.11' }}
+  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.12' }}
   SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.22' }}
 
 jobs:
@@ -112,6 +113,14 @@ jobs:
             if ((Get-Item $path).Length -ne $Asset.size) { throw "Release asset size mismatch: $($Asset.name)" }
             return $path
           }
+          $release = Api "repos/qigao/slates-build/releases/tags/v$env:SLATE_VERSION"
+          $slate = foreach ($rid in ($matrix.include.host | Sort-Object -Unique)) {
+            $ext = if ($rid.StartsWith('windows-')) { 'zip' } else { 'tar.gz' }
+            $asset = Asset $release "slate-$env:SLATE_VERSION-$rid.$ext"
+            Acquire $asset | Out-Null
+            @{ rid=$rid; sha256=$asset.digest.Substring(7) }
+          }
+          $slate | ConvertTo-Json | Set-Content "$root/slate.json" -Encoding utf8
           $packages = @(
             @{repo='salts-base'; key='SALTS_BASE'; package='SaltsBase'; version=$env:SALTS_BASE_VERSION},
             @{repo='cmeta'; key='CMETA'; package='CMeta'; version=$env:CMETA_VERSION},
@@ -210,14 +219,14 @@ jobs:
           }
           $records | ConvertTo-Json -Depth 8 | Set-Content "$root/sdks.json" -Encoding utf8
           foreach ($triplet in ($matrix.include.triplet | Sort-Object -Unique)) {
-            & python $reader resolve-release "cmake/dependencies/$triplet.lock.json" --output-lock "$root/locks/$triplet.json"
+            & python $reader resolve-release "slates/dependencies/$triplet.lock.json" --output-lock "$root/locks/$triplet.json"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
             & python $reader download "$root/locks/$triplet.json" --destination "$root/blobs"
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
           $cache = Api "repos/qigao/vcpkg-cache/releases/tags/v$env:VCPKG_CACHE_VERSION"
           foreach ($name in @('re2c','lemon')) {
-            $lock = Get-Content "cmake/$name.lock.json" -Raw | ConvertFrom-Json
+            $lock = Get-Content "slates/dependencies/$name.lock.json" -Raw | ConvertFrom-Json
             $asset = Asset $cache "$($lock.source.id).$($lock.source.version).nupkg"
             if ($asset.digest -cne "sha256:$($lock.sha256)") { throw 'Host generator package lock/release mismatch' }
             Acquire $asset | Out-Null
@@ -281,51 +290,27 @@ jobs:
           triplet: ${{ matrix.triplet }}
           host-triplet: ${{ matrix.host_triplet }}
           host: ${{ matrix.host }}
-          preset: ${{ matrix.preset }}
-      - name: Configure full graph
-        run: |
-          if ($IsWindows) { & cmake/WithVs.cmd cmake --fresh --preset $env:CI_PRESET }
-          else { & cmake --fresh --preset $env:CI_PRESET }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build full graph
-        run: |
-          if ($IsWindows) { & cmake/WithVs.cmd cmake --build --preset $env:CI_PRESET --parallel 4 }
-          else { & cmake --build --preset $env:CI_PRESET --parallel 4 }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Deploy selected Windows runtime DLLs for formal plugin tests
-        if: runner.os == 'Windows'
-        run: |
-          $ErrorActionPreference = 'Stop'
-          $bin = "build/$env:CI_PRESET/bin"
-          # CMeta's absolute-path loader trusts the application directory, not PATH.
-          # SDKs may be static (CMeta) and therefore have no bin directory.
-          foreach ($root in @("$env:VCPKG_INSTALLED_DIR/$env:VCPKG_TARGET_TRIPLET/bin",$env:SALTS_BASE_ROOT,$env:CMETA_ROOT,$env:SALTS_UTILS_ROOT,$env:SALTS_CNET_ROOT)) {
-            foreach ($dll in Get-ChildItem -LiteralPath $root -Filter *.dll -File -Recurse) {
-              $target = Join-Path $bin $dll.Name
-              if (Test-Path $target) {
-                if ((Get-FileHash $target).Hash -cne (Get-FileHash $dll.FullName).Hash) { throw "Conflicting selected runtime: $($dll.Name)" }
-              } else { Copy-Item -LiteralPath $dll.FullName -Destination $target }
-            }
-          }
-      - name: Run formal native CTest suite
+      - name: Build full Slate graph
+        run: slate build --preset $env:CI_PRESET --build-dir "build/$env:CI_PRESET"
+      - name: Run native tests
         if: matrix.test
         env:
           ASAN_OPTIONS: detect_leaks=1:halt_on_error=1
           UBSAN_OPTIONS: halt_on_error=1:print_stacktrace=1
           TSAN_OPTIONS: halt_on_error=1
         run: |
-          if ($IsWindows) { & cmake/WithVs.cmd ctest --preset $env:CI_PRESET -LE e2e --output-junit ctest.xml }
-          else { & ctest --preset $env:CI_PRESET -LE e2e --output-junit ctest.xml }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Run formal MySQL TLS integration CTest
+          slate test --preset $env:CI_PRESET --build-dir "build/$env:CI_PRESET" --label local 2>&1 |
+            Tee-Object -FilePath "build/$env:CI_PRESET/tests.log"
+          $result = $LASTEXITCODE
+          python .github/ci/test_report.py "build/$env:CI_PRESET/tests.log" "build/$env:CI_PRESET/tests.xml"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          exit $result
+      - name: Run MySQL TLS integration test
         if: matrix.id == 'linux-clang-x64'
         shell: bash
         run: bash .github/ci/mysql-live.sh
-      - name: Install complete SDK
-        run: |
-          if ($IsWindows) { & cmake/WithVs.cmd cmake --build --preset "install-$env:CI_PRESET" --parallel 4 }
-          else { & cmake --build --preset "install-$env:CI_PRESET" --parallel 4 }
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Install SDK
+        run: slate install --preset $env:CI_PRESET --build-dir "build/$env:CI_PRESET" --components runtime,dev,symbols
       - name: Audit Linux ORM DSO closure
         if: matrix.id == 'linux-clang-x64'
         run: |
@@ -373,13 +358,17 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $prefix = [IO.Path]::GetFullPath("build/$env:CI_PRESET/stage")
-          $version = (Get-Content vcpkg.json -Raw | ConvertFrom-Json).'version-semver'
+          $version = (Get-Content slate.json -Raw | ConvertFrom-Json).version
+          if ((Get-Content vcpkg.json -Raw | ConvertFrom-Json).'version-semver' -cne $version) { throw 'TurboDB version mismatch' }
+          foreach ($name in 'turbodb_types','turbodb_schema_abi','sqlparser','tedis','turbodb_mysql','turbo_orm','orm_cpp') {
+            $pkg = Get-Content "$prefix/share/slate/$name/pkg.json" -Raw | ConvertFrom-Json
+            if ($pkg.name -cne $name -or $pkg.version -cne $version) { throw "Invalid installed SDK metadata for $name" }
+          }
           $dependencies = @(Get-Content build/ci-inputs/sdks.json -Raw | ConvertFrom-Json | Where-Object id -CEQ $env:SDK_ID)
           @{schema=1; version=$version; source=$env:GITHUB_SHA; profile=$env:SDK_ID;
             preset=$env:CI_PRESET; native_tests=('${{ matrix.test }}' -eq 'true');
             cache_version=$env:VCPKG_CACHE_VERSION; dependencies=$dependencies} |
             ConvertTo-Json -Depth 8 | Set-Content "$prefix/turbodb-sdk-manifest.json" -Encoding utf8
-          Copy-Item -LiteralPath LICENSE,THIRD_PARTY_NOTICES.md -Destination $prefix
           New-Item -ItemType Directory -Path build/sdk-artifacts -Force | Out-Null
           tar cf "build/sdk-artifacts/turbodb-$version-$env:SDK_ID.tar" -C $prefix .
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
@@ -395,8 +384,8 @@ jobs:
         with:
           name: turbodb-tests-${{ matrix.id }}
           path: |
-            build/${{ matrix.preset }}/ctest.xml
-            build/${{ matrix.preset }}/Testing/Temporary/
+            build/${{ matrix.preset }}/tests.log
+            build/${{ matrix.preset }}/tests.xml
           if-no-files-found: warn
 
   result:

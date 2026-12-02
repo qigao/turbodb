@@ -12,6 +12,9 @@
       "private": {
         "deps": ["turbodb_mysql", "saltsbase_tinytest"]
       },
+      "variants": [
+        {"when": {"os": "linux"}, "private": {"defines": {"_DEFAULT_SOURCE": "1"}}}
+      ],
       "test": {
         "name": "mysql_parameter_boundary",
         "labels": ["local"]

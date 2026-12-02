@@ -1,6 +1,0 @@
-@PACKAGE_INIT@
-include(CMakeFindDependencyMacro)
-include("${CMAKE_CURRENT_LIST_DIR}/TurboDBTargets.cmake")
-include("${CMAKE_CURRENT_LIST_DIR}/OrmTargets.cmake")
-set(TurboDB_DRIVER_DIR "${PACKAGE_PREFIX_DIR}/@CMAKE_INSTALL_LIBDIR@/turbodb/drivers")
-check_required_components(TurboDB)

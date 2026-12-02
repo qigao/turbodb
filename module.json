@@ -17,8 +17,22 @@
       "install": {
         "headers": [
           {
-            "from": "orm/types.h",
-            "to": "include/turbodb"
+            "from": "$builddir/include",
+            "to": "include"
+          },
+          {
+            "from": "slates/sdk/*.cmake",
+            "to": "lib/cmake/TurboDB"
+          }
+        ],
+        "assets": [
+          {
+            "from": "LICENSE",
+            "to": "."
+          },
+          {
+            "from": "THIRD_PARTY_NOTICES.md",
+            "to": "."
           }
         ]
       }

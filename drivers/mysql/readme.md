@@ -19,22 +19,19 @@ target_link_libraries(app PRIVATE TurboDB::MySQL)
 在 VS 开发环境中运行仓库 preset：
 
 ```powershell
-cmake --preset win-release-user
-cmake --build --preset win-release-user --target turbodb_mysql mysql_client_test mysql_client_cpp_test
-ctest --preset win-release-user -R "^mysql_client"
+slate test --preset tests-msvc --filter mysql_client
 ```
 
-单元测试按 `tests/{session,wire,auth,parameters}` 分类，每类有独立 CMake。
+单元测试按 `tests/{session,wire,auth,parameters}` 分类，每类有独立的 module.json。
 测试使用已安装 SDK 的 `Salts::TinyTest`；会话故障测试还使用 `Salts::TinyMock`
 替换测试编译单元中的 CNet 入口，验证初始化失败、连接拒绝、超时和资源释放，
 不需要数据库服务。运行全部 MySQL 本地测试（含 ORM 适配器测试）：
 
 ```powershell
-cmake --build --preset win-release-user
-ctest --preset win-release-user -R drivers/mysql
+slate test --preset tests-msvc --label local --filter mysql
 ```
 
-库与公开头文件使用安装 component `MySQL`。私有协议探针和 E2E 故障注入头文件
+库与公开头文件使用Slate 的 dev 安装组件。私有协议探针和 E2E 故障注入头文件
 不安装。原生查询通过 `mysql_session_open_prepared_source` 获取有界逐行 source，
 写入通过 `mysql_session_execute_prepared` 获取行数与插入 ID；事务接口位于
 `session_transaction.h`。配置错误在联网前返回 `MYSQL_SESSION_INVALID`，
@@ -68,7 +65,7 @@ ctest --preset win-release-user -R drivers/mysql
 静态库供通用客户端和 ORM 插件共用，不改变算法、状态所有权或部署中的插件文件名。
 静态链接不增加新的运行时 DLL，但会在各消费二进制中保留所需客户端代码。
 
-先构建通用库，再构建插件与测试。回退时须同时恢复目录、CMake 和适配层的类型转换，
+先构建通用库，再构建插件与测试。回退时须同时恢复目录、构建声明和适配层的类型转换，
 无需迁移数据库数据。验证包括只链接通用库的客户端测试、原有协议/认证/行测试、
 ORM 错误转换与所有权测试，以及独立 E2E 构建。真实网络事务仍需配置测试数据库。
 ## 整段 schema 脚本

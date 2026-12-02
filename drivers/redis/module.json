@@ -4,6 +4,7 @@
     "tedis": {
       "kind": "shared",
       "variants": [
+        {"when": {"os": "linux"}, "private": {"defines": {"_POSIX_C_SOURCE": "200809L"}}},
         {
           "when": {
             "os": "windows"
@@ -18,7 +19,7 @@
         },
         {
           "when": {
-            "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc"]
+            "config": ["tests", "debug-tests", "tests-msvc", "debug-tests-msvc", "asan-ubsan", "tsan", "sqlite-limit"]
           },
           "private": {
             "defines": {
@@ -33,6 +34,62 @@
           "private": {
             "linkFlags": ["-Wl,-z,max-page-size=16384"]
           }
+        },
+        {
+          "when": {
+            "os": "linux"
+          },
+          "runtimeBins": ["$builddir/lib/libtedis.so.0"],
+          "install": {
+            "assets": [
+              {
+                "from": "$builddir/lib/libtedis.so.0.1.10",
+                "to": "lib"
+              }
+            ]
+          },
+          "preTasks": [
+            {
+              "name": "tedis_soname",
+              "program": "ln",
+              "args": ["-sfn", "libtedis.so", "$builddir/lib/libtedis.so.0"],
+              "outputs": ["$builddir/lib/libtedis.so.0"]
+            },
+            {
+              "name": "tedis_release_name",
+              "program": "ln",
+              "args": ["-sfn", "libtedis.so", "$builddir/lib/libtedis.so.0.1.10"],
+              "outputs": ["$builddir/lib/libtedis.so.0.1.10"]
+            }
+          ]
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "runtimeBins": ["$builddir/lib/libtedis.0.dylib"],
+          "install": {
+            "assets": [
+              {
+                "from": "$builddir/lib/libtedis.0.1.10.dylib",
+                "to": "lib"
+              }
+            ]
+          },
+          "preTasks": [
+            {
+              "name": "tedis_soname",
+              "program": "ln",
+              "args": ["-sfn", "libtedis.dylib", "$builddir/lib/libtedis.0.dylib"],
+              "outputs": ["$builddir/lib/libtedis.0.dylib"]
+            },
+            {
+              "name": "tedis_release_name",
+              "program": "ln",
+              "args": ["-sfn", "libtedis.dylib", "$builddir/lib/libtedis.0.1.10.dylib"],
+              "outputs": ["$builddir/lib/libtedis.0.1.10.dylib"]
+            }
+          ]
         }
       ],
       "sources": {
@@ -66,16 +123,9 @@
         {
           "name": "redis_lexer",
           "tool": "re2c",
-          "inputs": [
-            "$moduledir/parser/redis_resp_parser.re",
-            "${envPath:TURBODB_RE2C_ROOT}/bin/re2c${host:exe}"
-          ],
+          "inputs": ["$moduledir/parser/redis_resp_parser.re", "${envPath:TURBODB_RE2C_ROOT}/bin/re2c${host:exe}"],
           "outputs": ["$builddir/drivers/redis/redis_resp_lexer_gen.c"],
-          "args": [
-            "-o",
-            "$builddir/drivers/redis/redis_resp_lexer_gen.c",
-            "$moduledir/parser/redis_resp_parser.re"
-          ]
+          "args": ["-o", "$builddir/drivers/redis/redis_resp_lexer_gen.c", "$moduledir/parser/redis_resp_parser.re"]
         }
       ],
       "install": {

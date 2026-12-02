@@ -6,10 +6,8 @@ TurboDB provides C database components, C++ header-only wrappers, native-driver 
 
 **Tags:** C11 · C++17 · database · storage · ORM · Redis · SQLite · PostgreSQL · durability · async-io
 
-The root `project(TurboDB)` owns the CMake build. SQLParser, drivers, ORM,
-Studio and dbtools are modules assembled with `add_subdirectory()`. Configure,
-build, test and install through the repository's root presets; modules do not
-provide standalone CMake projects or separate package-version entry points.
+The root [Slate project](slate.json) selects the platform, toolchain and preset.
+SQLParser, drivers, ORM, Windows Studio and dbtools own their targets and tests in module manifests.
 
 ## Built on Salts
 
@@ -44,7 +42,7 @@ TurboDB is the **storage/data infrastructure layer**. It owns database-specific 
 | dbtools | Explicit standalone database tools |
 | C++ wrappers | Header-only convenience APIs over C components where applicable |
 
-Build options keep these areas independently selectable.
+Each module declares its build targets, dependencies and tests in its Slate manifest.
 
 ## Redis ordered apply and Stream outbox
 
@@ -107,21 +105,27 @@ The tool supports:
 
 ### Build
 
-Modules are assembled unconditionally; Windows also builds TurboDB Studio.
-TidesDB has been removed. The remaining `tidessql/` sources are archived and
-are outside the build, installation, and exported package. Module switches
-(`TURBODB_BUILD_*`) have been removed. Tests use `BUILD_TESTS`, benchmarks use
-`BUILD_BENCHMARK`, and examples use `BUILD_EXAMPLE`.
+Install Slate 0.1.21, Ninja, Python 3.12+ and pkgconf. Restore the pinned
+SDKs and generators listed below. Copy `.env.example` to `.env` and set the
+paths for your compiler and target. Slate reads this file directly. Process
+environment variables take precedence.
+The Linux and macOS Clang presets use `llvm-ar` for response-file support.
+On macOS the compiler and linker come from Xcode.
 
-`CMakeUserPresets.json` owns configure/build/test/install entry points and
-parent-environment SDK roots. Hidden definitions in `CMakePresets.json` and
-`presets/` supply compiler and platform profiles. Use CMake 3.27+, Ninja,
-Python 3.12+, PowerShell 7, Git, and an authenticated GitHub CLI.
-Windows MSVC also needs Visual Studio C++ tools. Windows architecture tests
-require Visual Studio's `dumpbin`, including llvm-mingw builds; run CTest through
-`cmake/WithVs.cmd` with `VSDEVCMD_BAT` set. Studio uses the OpenWTL 0.1.2
-release source archive for ATL and WTL. CMake downloads it into the build tree
-and verifies the SHA-256 pinned in `app/CMakeLists.txt` before configuration.
+```sh
+slate doctor --preset tests
+slate build --preset tests
+slate test --preset tests --list
+slate test --preset tests --label local
+slate install --preset release --prefix build/slate-stage
+```
+
+Use `tests-mingw` to pin Windows LLVM-MinGW. For MSVC, use `tests-msvc` and
+`release-msvc` with `VSDEVCMD_BAT` and the ABI-matched `TURBODB_MSVC_*` roots.
+Studio requires Scintilla and Lexilla from that triplet. Its build task
+downloads OpenWTL 0.1.2 and verifies the archive before extracting it.
+Build outputs default to `out/<preset>/<platform>/<toolchain>/`.
+The archived `tidessql/` subtree is outside the product build and SDK.
 
 #### Protocol benchmarks
 
@@ -135,12 +139,10 @@ all loads are bounded, and overlapping in-place output remains supported.
 After restoring the SDK environment and entering the MSVC developer environment:
 
 ```powershell
-cmake --preset msvc-benchmark-user
-cmake --build --preset msvc-benchmark-user
-ctest --preset msvc-benchmark-user -L benchmark -V
+slate test --preset benchmarks-msvc --label benchmark
 ```
 
-`BUILD_BENCHMARK` owns these targets independently of `BUILD_TESTS`. Their sources
+The benchmark sources
 are [Redis protocol benchmarks](drivers/redis/tests/protocol_benchmark.c) and
 [MySQL parameter benchmarks](drivers/mysql/tests/parameters/parameter_benchmark.c).
 
@@ -171,7 +173,7 @@ Select exact published versions through the parent environment or `.env`.
 The current set is [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
 [SaltsBase 0.1.11](https://github.com/qigao/salts-base/releases/tag/v0.1.11),
 [CMeta 0.1.12](https://github.com/qigao/cmeta/releases/tag/v0.1.12),
-[SaltsUtils 0.1.11](https://github.com/qigao/salts-utils/releases/tag/v0.1.11), and
+[SaltsUtils 0.1.12](https://github.com/qigao/salts-utils/releases/tag/v0.1.12), and
 [CNet 0.1.22](https://github.com/qigao/salts-cnet/releases/tag/v0.1.22).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
@@ -180,80 +182,24 @@ match the selected release. Upgrades use separate versioned SDK directories.
 
 Select `SALTS_BASE_ROOT`, `CMETA_ROOT`, `SALTS_UTILS_ROOT`, `SALTS_CNET_ROOT`,
 `VCPKG_INSTALLED_DIR`, `TURBODB_RE2C_ROOT`, and `LEMON_ROOT` in the loaded parent
-environment or local `.env`. CMake requires the exact selected SDK versions at
-those roots; it does not select versions, restore SDKs or search for a replacement.
+environment or local `.env`. The build checks each selected SDK's version metadata.
 Before selecting a new SDK root, verify the public release manifest, producer CI,
 platform/compiler, archive size and SHA-256. Preserve the original SDK archive.
 The shared vcpkg-cache `resolve-release` and `locked` operations restore the
 selected preinstalled archive. Prepare TurboDB's complete vcpkg manifest before
 configuration on every platform; the shared warm-up archive omits
 libpq on macOS/Android and Studio's Scintilla/Lexilla on Windows.
-CMake consumes the prepared triplet through
-`CMAKE_PREFIX_PATH`, as in TurboScript and http-services. Configuration does not
-run vcpkg or generate compiler toolchains; missing dependencies fail discovery.
-The generator packages are Re2c 4.6.7 and Lemon 1.0.0 from that same cache release.
+Slate consumes the prepared vcpkg triplet directly. The generator packages are Re2c 4.6.7 and Lemon 1.0.0 from that same cache release.
 Lemon's executable and `share/lemon/lempar.c` must come from the same host package.
 
-SaltsCNet 0.1.12 renamed its CMake package from `SaltsCore` to `SaltsCNet`;
-its public targets remain `Salts::CNet` and `Salts::Crypto`. Select it through
-`SALTS_CNET_VERSION` and `SALTS_CNET_ROOT`. SaltsUtils 0.1.5 was built against
-Base 0.1.8 with CMeta 0.1.6 source; CMeta 0.1.7 provides the matching Base 0.1.8
-binary composition without changing its public ABI. Rebuild TurboDB and its
-plugins with this set. Rollback requires selecting the previous complete SDK
-set and its matching package configuration, then configuring with `--fresh`.
+MySQL authentication uses the public digest and secret-clear APIs introduced
+in SaltsCNet 0.1.14. Keep CNet and its Crypto runtime from the same release.
+Use a separate build directory after replacing the compiler or SDK set.
 
-CNet 0.1.13 ships `Salts::Crypto` as a shared library. Distribute its matching
-runtime with CNet (`salts_crypto.dll` on Windows). Its exported CMake interface
-does not expose GmSSL or libecc targets or native backend symbols.
-
-MySQL uses the public SHA-1 digest and secret-clear APIs from
-`<crypto/symmetric.h>`, available in the selected CNet 0.1.15 SDK. Its existing
-native-password and caching-SHA2 wire algorithms remain unchanged. Keep the
-version and root selected explicitly in `.env` or the parent environment;
-no direct GmSSL dependency or older-SDK fallback is used.
-The API compatibility minimum is CNet 0.1.14; selecting an older SDK fails
-during configuration. This minimum does not select or override the environment's
-exact SDK version. After changing `.env`, reload both `SALTS_CNET_VERSION` and
-`SALTS_CNET_ROOT` into the parent environment before configuring with `--fresh`.
-
-Copy `.env.example` to `.env`, set the SDK paths for your machine and selected
-preset, and load the build settings into the parent environment. For Windows
-MSVC, run these commands in that same PowerShell session:
-
-```powershell
-./cmake/WithVs.cmd cmake --fresh --preset msvc-release-user
-./cmake/WithVs.cmd cmake --build --preset msvc-release-user
-./cmake/WithVs.cmd ctest --preset msvc-release-user -LE e2e
-./cmake/WithVs.cmd cmake --build --preset install-msvc-release-user
-```
-
-CMake never loads `.env` implicitly. GitHub authentication comes from the active
-`gh` login or parent token environment. Use `--fresh` when changing SDKs or
-toolchains. Runtime startup uses the preset `PATH`/`LD_LIBRARY_PATH`.
-Windows absolute-path plugins restrict dependency discovery to their directory,
-the application directory, System32 and explicitly registered directories.
-Deploy the matching CNet/Crypto runtime DLLs to a trusted directory before
-loading MySQL plugins; a plain PATH entry alone does not admit plugin dependencies.
-
-Linux Clang uses `llvm-native-release-user`; Linux GCC uses `gcc-release-user`.
-Windows llvm-mingw uses `llvm-mingw-x64-release-user` with its
-matching compiler environment. As in TurboScript, its local `.env` only supplies
-`LLVM_MINGW_ROOT`; presets select the compiler executables and target.
-After loading the SDK roots and compiler root into the parent environment,
-`cmake --preset llvm-mingw-x64-release-user --fresh` works directly, without
-rerunning restoration. CMake does not load `QigaoVcpkgToolchain.cmake` or require
-`LLVM_MINGW_*TOOLCHAIN_FILE` variables. Compiler files needed while preparing
-vcpkg ports remain internal to dependency preparation.
-Android uses `android-arm64-release-user` and a matching target SDK plus native
-host generator packages; its tests need a device runner.
-CNet 0.1.13 includes the native Linux ARM64 SDK. Its producer CI runs the
-complete native CTest suite on `ubuntu-24.04-arm` before publication.
-
-CI builds the complete configured graph. The Linux x64 production job also runs
-the existing `orm_mysql_driver_live` CTest against a disposable verified-TLS MySQL
-service. Other external database tests retain the `e2e` label; run them with
-`ctest --preset <profile> -L e2e` after providing their database environment.
-`-LE e2e` selects local tests.
+The `local` label selects native tests that can run without a database service.
+The Linux x64 CI profile also runs the ORM MySQL integration test against a
+loopback MySQL server with verified TLS. To run the other service-backed tests,
+set their connection variables and run `slate test --preset tests --label e2e`.
 
 TurboDB 0.1.8 retains the nontransactional dynamic async ORM result materialization introduced in 0.1.7
 (`orm_query_start_async_result`, `orm_async_result_progress`,
@@ -266,7 +212,8 @@ See [async query ownership](orm/stream-async.md).
 The shared [SDK matrix](.github/ci/sdk-matrix.json) defines seven production
 qualifications matching the CNet 0.1.22 published SDK set: Linux Clang x64/ARM64,
 macOS Clang ARM64, Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
-The five desktop profiles run formal CTest after the full build; Android
+SaltsUtils 0.1.12 supplies the 16 KiB-aligned Android DataBind runtime included in these SDKs.
+The five desktop profiles run the Slate local suite after the full build; Android
 profiles cross-build, install, and verify every installed shared library's ELF
 LOAD alignment is at least 16 KiB. Android device execution and live database
 E2E beyond the Linux x64 MySQL gate remain separate validation requirements.
@@ -298,10 +245,9 @@ CI, source trees, archive sizes and digests, then distributes the same SDK and
 compiler inputs to every runner. Shared vcpkg-cache tooling bootstraps its
 pinned vcpkg tool on each runner and installs this repository's complete
 manifest before product configuration; its normal port-source downloads are
-separate from restoring SDK archives. Product CMake still consumes the selected
-prefix without a vcpkg toolchain. SDK TARs contain TurboDB's own installation;
-consumers select the four upstream SDK roots and prepared vcpkg prefix recorded
-in their provenance, rather than relying on a bundled runtime closure.
+separate from restoring SDK archives. The installed SDK contains relocatable Slate metadata, the selected link
+inputs and runtime libraries. SDK TARs also record the restored dependency
+versions and digests in their provenance manifest.
 
 Keep local SDK versions synchronized with `.env.example` and the pinned
 workflow inputs. Updating settings does not replace SDK inputs already selected
@@ -312,14 +258,13 @@ Rebuild TurboDB, consumers, and driver plugins together for the split SDK ABI.
 `Salts::Core` comes from SaltsBase; `CMeta::CMeta`, `CMeta::CFlow`, `CMeta::CSTL`,
 and `CMeta::Plugin` come from CMeta; DataBind comes from SaltsUtils; CNet and
 Crypto come from the CNet SDK. Native headers use `core/`, `memory/`, `file/`,
-and `threads/` paths. The migration adds no compatibility aliases and does not
-change database file formats.
+and `threads/` paths.
 
 ### SQLite
 
 ```powershell
 dbtools --driver sqlite schema apply `
-  --plugin C:/sdk/lib/turbodb/drivers/turbodb_driver_sqlite.dll `
+  --plugin C:/sdk/plugins/turbodb_driver_sqlite.dll `
   --database .\app.db `
   --file .\bootstrap.sqlite.sql
 ```
@@ -332,7 +277,7 @@ Connection information can be provided through a caller-selected environment var
 $env:APP_PG_CONNINFO = 'host=127.0.0.1 dbname=app user=app'
 
 dbtools --driver pg schema apply `
-  --plugin C:/sdk/lib/turbodb/drivers/turbodb_driver_postgresql.dll `
+  --plugin C:/sdk/plugins/turbodb_driver_postgresql.dll `
   --file .\bootstrap.postgresql.sql `
   --conninfo-env APP_PG_CONNINFO
 ```
@@ -378,46 +323,23 @@ See [driver-data-tools.md](docs/architecture/driver-data-tools.md) for the detai
 
 ## Build and package model
 
-TurboDB consumes exact released SDK versions selected through the environment.
-Its exported package discovers `SaltsBase`, `CMeta`, `SaltsUtils`, and `SaltsCNet`
-from explicit roots while retaining the public `TurboDB::*` and `Orm::*` targets.
-The packaged manifest records producer versions and the Base runtime SONAME.
+Slate installs binaries in `bin/`, link libraries in `lib/`, driver modules
+in `plugins/` and public headers in `include/`. On Windows, Studio also
+receives the three driver DLLs beside its executable for default connections.
+Existing consumers can load the drivers from `lib/turbodb/drivers/`.
+Windows consumers that deploy DLLs manually should place the selected SDK
+runtime dependencies beside their executable. The ORM requires DataBind and
+the PostgreSQL driver also requires CNet and libpq.
+Consumers can import `share/slate/<target>/pkg.json` through `libraries` and
+link `turbo_orm`, `orm_cpp`, `tedis`, `sqlparser` or `turbodb_mysql`.
+The dev component also includes pkg-config metadata and the existing
+`find_package(TurboDB CONFIG)` interface for CMake consumers. The latter
+uses the Salts and CMeta imported targets supplied by the consuming project.
 
-CMeta owns reflection, Plugin, CFlow, and CSTL. SaltsBase owns native systems
-primitives; SaltsUtils owns Schema, IDL, and DataBind; CNet owns networking and
-crypto. TurboDB owns database-domain semantics on those contracts.
-
-### Build with Slate
-
-Use Slate 0.1.14 or later, Ninja, CMake for the existing build helpers, and
-`pkgconf` on `PATH`. Restore the pinned SDKs and host tools above, then set the
-roots in your `.env` using [.env.example](.env.example). Slate reads these
-values directly. `TURBODB_RE2C_ROOT` selects the project's re2c package. CMake
-CI also accepts `RE2C_ROOT`.
-
-```sh
-slate doctor --preset release
-slate build --preset release
-slate test --preset tests --list
-slate test --preset tests --label local
-slate test --preset benchmarks --label benchmark
-slate install --preset release --prefix build/slate-stage
-```
-
-The [Slate project](slate.json) exposes the SQL parser, drivers, ORM, dbtools,
-Studio on Windows, and their tests and examples in the VS Code Slate tree.
-Select `tests` or `tests-msvc` to include test builds. The `e2e` label selects
-the existing live database suites, which require their database environment.
-
-Use `release-msvc`, `debug-msvc`, or `tests-msvc` with the matching
-`TURBODB_MSVC_*` roots. These presets use `x64-windows` independently of
-LLVM-MinGW. The MSVC debug presets emit symbols and disable optimization
-while using the release CRT to match the published SDKs. Both Windows
-toolchains require the target-ABI Scintilla and Lexilla ports for Studio.
-
-Slate installs artifacts and headers in its native layout. The release
-SDK's CMake package exports continue to be produced by the CMake install
-presets.
+The project uses one build graph for local development and all seven release profiles.
+Module-local Slate tasks own generated sources, test fixtures and install inputs.
+To roll back the build migration, restore the preceding build manifests and CI
+workflow together and use their matching SDKs in a separate build directory.
 
 ## Design principles
 

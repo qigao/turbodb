@@ -1,8 +1,5 @@
 {
   "tools": {
-    "cmake": {
-      "program": "cmake"
-    },
     "re2c": {
       "program": "${envPath:TURBODB_RE2C_ROOT}/bin/re2c${host:exe}"
     },
@@ -17,6 +14,52 @@
     },
     "msvc-rc": {
       "program": "rc.exe"
+    },
+    "python": {
+      "program": "python3",
+      "variants": [
+        {
+          "when": {
+            "os": "windows"
+          },
+          "program": "python"
+        }
+      ]
+    },
+    "test-with-plugins": {
+      "tool": "python",
+      "args": ["$root/orm/tests/support/run_with_plugins.py"]
+    },
+    "restore-openwtl": {
+      "cwd": "${envPath:OPENWTL_OUTPUT}",
+      "steps": [
+        {
+          "program": "slate",
+          "cwd": "$root",
+          "args": ["fs", "mkdir", "${envPath:OPENWTL_OUTPUT}"]
+        },
+        {
+          "program": "curl.exe",
+          "args": [
+            "--fail",
+            "--location",
+            "--silent",
+            "--show-error",
+            "--remove-on-error",
+            "--output",
+            "OpenWTL.zip",
+            "https://github.com/qigao/OpenWTL/archive/refs/tags/v0.1.2.zip"
+          ]
+        },
+        {
+          "program": "slate",
+          "args": ["fs", "sha256", "--check", "--dir", ".", "$root/app/OpenWTL.sha256"]
+        },
+        {
+          "program": "slate",
+          "args": ["fs", "unpack", "OpenWTL.zip", "."]
+        }
+      ]
     }
   }
 }

@@ -64,7 +64,43 @@
           }
         }
       ],
-      "runtimeDeps": ["turbodb_driver_sqlite", "turbodb_driver_mysql", "turbodb_driver_postgresql"]
+      "runtimeDeps": ["turbodb_driver_sqlite", "turbodb_driver_mysql", "turbodb_driver_postgresql"],
+      "install": {
+        "assets": [
+          {
+            "from": "$builddir/plugins/turbodb_driver_sqlite.dll",
+            "to": "bin"
+          },
+          {
+            "from": "$builddir/plugins/turbodb_driver_mysql.dll",
+            "to": "bin"
+          },
+          {
+            "from": "$builddir/plugins/turbodb_driver_postgresql.dll",
+            "to": "bin"
+          },
+          {
+            "from": "$vcpkg/share/scintilla/copyright",
+            "to": "share/licenses/scintilla"
+          },
+          {
+            "from": "$vcpkg/share/lexilla/copyright",
+            "to": "share/licenses/lexilla"
+          },
+          {
+            "from": "$builddir/openwtl/OpenWTL-0.1.2/LICENSE",
+            "to": "share/licenses/OpenWTL"
+          },
+          {
+            "from": "$builddir/openwtl/OpenWTL-0.1.2/wtl/MS-PL.txt",
+            "to": "share/licenses/OpenWTL"
+          },
+          {
+            "from": "$builddir/openwtl/OpenWTL-0.1.2/third_party_licenses/OPENATL-MIT.txt",
+            "to": "share/licenses/OpenWTL"
+          }
+        ]
+      }
     },
     "studio_resources": {
       "kind": "header_only",
@@ -87,25 +123,17 @@
                 "$root/app/src/connection/connection_resource.h"
               ],
               "outputs": ["$builddir/app/studio_resources.res"],
-              "args": [
-                "/nologo",
-                "/I",
-                "$root/app/src",
-                "/fo",
-                "$builddir/app/studio_resources.res",
-                "$root/app/src/studio.rc"
-              ]
+              "args": ["/nologo", "/I", "$root/app/src", "/fo", "$builddir/app/studio_resources.res", "$root/app/src/studio.rc"]
             },
             {
               "name": "studio_resource_revision",
-              "tool": "cmake",
-              "inputs": ["$root/cmake/TrackStudioResource.cmake", "$builddir/app/studio_resources.res"],
+              "tool": "python",
+              "inputs": ["$root/app/resource_revision.py", "$builddir/app/studio_resources.res"],
               "outputs": ["$builddir/app/studio_resource_revision.c"],
               "args": [
-                "-DRESOURCE=$builddir/app/studio_resources.res",
-                "-DREVISION=$builddir/app/studio_resource_revision.c",
-                "-P",
-                "$root/cmake/TrackStudioResource.cmake"
+                "$root/app/resource_revision.py",
+                "$builddir/app/studio_resources.res",
+                "$builddir/app/studio_resource_revision.c"
               ]
             }
           ],
@@ -141,14 +169,13 @@
             },
             {
               "name": "studio_resource_revision",
-              "tool": "cmake",
-              "inputs": ["$root/cmake/TrackStudioResource.cmake", "$builddir/app/studio_resources.o"],
+              "tool": "python",
+              "inputs": ["$root/app/resource_revision.py", "$builddir/app/studio_resources.o"],
               "outputs": ["$builddir/app/studio_resource_revision.c"],
               "args": [
-                "-DRESOURCE=$builddir/app/studio_resources.o",
-                "-DREVISION=$builddir/app/studio_resource_revision.c",
-                "-P",
-                "$root/cmake/TrackStudioResource.cmake"
+                "$root/app/resource_revision.py",
+                "$builddir/app/studio_resources.o",
+                "$builddir/app/studio_resource_revision.c"
               ]
             }
           ],
@@ -184,14 +211,13 @@
             },
             {
               "name": "studio_resource_revision",
-              "tool": "cmake",
-              "inputs": ["$root/cmake/TrackStudioResource.cmake", "$builddir/app/studio_resources.o"],
+              "tool": "python",
+              "inputs": ["$root/app/resource_revision.py", "$builddir/app/studio_resources.o"],
               "outputs": ["$builddir/app/studio_resource_revision.c"],
               "args": [
-                "-DRESOURCE=$builddir/app/studio_resources.o",
-                "-DREVISION=$builddir/app/studio_resource_revision.c",
-                "-P",
-                "$root/cmake/TrackStudioResource.cmake"
+                "$root/app/resource_revision.py",
+                "$builddir/app/studio_resources.o",
+                "$builddir/app/studio_resource_revision.c"
               ]
             }
           ],
@@ -207,10 +233,7 @@
         "os": "windows"
       },
       "public": {
-        "includeDirs": [
-          "$builddir/openwtl/OpenWTL-0.1.2/wtl/Include",
-          "$builddir/openwtl/OpenWTL-0.1.2/alt/include"
-        ],
+        "includeDirs": ["$builddir/openwtl/OpenWTL-0.1.2/wtl/Include", "$builddir/openwtl/OpenWTL-0.1.2/alt/include"],
         "defines": {
           "UNICODE": null,
           "_UNICODE": null,
@@ -237,13 +260,23 @@
       "preTasks": [
         {
           "name": "restore_openwtl",
-          "tool": "cmake",
-          "inputs": ["$root/cmake/OpenWTLSource.cmake"],
+          "program": "slate",
+          "inputs": ["$root/slates/Tools.json", "$root/app/OpenWTL.sha256"],
           "outputs": [
             "$builddir/openwtl/OpenWTL-0.1.2/wtl/Include/atlapp.h",
             "$builddir/openwtl/OpenWTL-0.1.2/alt/include/atlbase.h"
           ],
-          "args": ["-DOPENWTL_OUTPUT=$builddir/openwtl", "-P", "$root/cmake/OpenWTLSource.cmake"]
+          "args": [
+            "env",
+            "--set",
+            "OPENWTL_OUTPUT=$builddir/openwtl",
+            "--",
+            "slate",
+            "exec",
+            "--root",
+            "$root",
+            "restore-openwtl"
+          ]
         }
       ]
     },
