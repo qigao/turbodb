@@ -1,5 +1,13 @@
 # 构建与性能排障记录
 
+## TurboDB 0.1.10 的 Android SDK 验收
+
+完整安装会包含上游的 DataBind 运行库。首次 Android x64 和 ARM64 验收
+均发现 SaltsUtils 0.1.11 的 `libdata_bind.so` 只有 4 KiB 对齐。
+SaltsUtils 0.1.12 修复了上游链接配置。已从该版本两份正式 CI 归档提取
+DataBind 和 Jinja 共享库，用 `llvm-readelf -lW` 确认每个 LOAD 段对齐到
+16 KiB。TurboDB 继续检查安装目录内的全部 Android 共享库。
+
 ## 2026-12-02 从 CMake 切换到 Slate 0.1.21
 
 - SDK 导出要求每个公开 include 路径及预编译链接库都有对应的安装映射。

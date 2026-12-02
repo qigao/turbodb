@@ -173,7 +173,7 @@ Select exact published versions through the parent environment or `.env`.
 The current set is [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
 [SaltsBase 0.1.11](https://github.com/qigao/salts-base/releases/tag/v0.1.11),
 [CMeta 0.1.12](https://github.com/qigao/cmeta/releases/tag/v0.1.12),
-[SaltsUtils 0.1.11](https://github.com/qigao/salts-utils/releases/tag/v0.1.11), and
+[SaltsUtils 0.1.12](https://github.com/qigao/salts-utils/releases/tag/v0.1.12), and
 [CNet 0.1.22](https://github.com/qigao/salts-cnet/releases/tag/v0.1.22).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
@@ -212,6 +212,7 @@ See [async query ownership](orm/stream-async.md).
 The shared [SDK matrix](.github/ci/sdk-matrix.json) defines seven production
 qualifications matching the CNet 0.1.22 published SDK set: Linux Clang x64/ARM64,
 macOS Clang ARM64, Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
+SaltsUtils 0.1.12 supplies the 16 KiB-aligned Android DataBind runtime included in these SDKs.
 The five desktop profiles run the Slate local suite after the full build; Android
 profiles cross-build, install, and verify every installed shared library's ELF
 LOAD alignment is at least 16 KiB. Android device execution and live database
