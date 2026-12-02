@@ -19,7 +19,8 @@
   "-Wl,--as-needed,-z,noexecstack,-z,relro,-z,now",
 {% endif %}
 {% if os == "linux" %}
-  "-Wl,-rpath,$ORIGIN:$ORIGIN/../lib",
+{# The bundled upstream shared libraries have no RUNPATH for their own dependencies. #}
+  "-Wl,--disable-new-dtags,-rpath,$ORIGIN:$ORIGIN/../lib",
 {% if output_name == "turbodb_driver_sqlite.so" or output_name == "turbodb_driver_postgresql.so" or output_name == "turbodb_driver_mysql.so" %}
   "-Wl,-rpath,$ORIGIN/../..",
 {% endif %}
