@@ -20,6 +20,7 @@ typedef SOCKET redis_lua_apply_test_socket;
   #include <errno.h>
   #include <fcntl.h>
   #include <netinet/in.h>
+  #include <sys/select.h>
   #include <sys/socket.h>
   #include <unistd.h>
 typedef int redis_lua_apply_test_socket;
