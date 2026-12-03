@@ -171,11 +171,11 @@ guard-page input bounds, output capacity and in-place lowering.
 #### Upstream dependency versions
 
 Select exact published versions through the parent environment or `.env`.
-The current set is [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
-[SaltsBase 0.1.11](https://github.com/qigao/salts-base/releases/tag/v0.1.11),
-[CMeta 0.1.12](https://github.com/qigao/cmeta/releases/tag/v0.1.12),
-[SaltsUtils 0.1.12](https://github.com/qigao/salts-utils/releases/tag/v0.1.12), and
-[CNet 0.1.22](https://github.com/qigao/salts-cnet/releases/tag/v0.1.22).
+The configured versions are [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
+[SaltsBase 0.1.17](https://github.com/qigao/salts-base/releases/tag/v0.1.17),
+[CMeta 0.1.14](https://github.com/qigao/cmeta/releases/tag/v0.1.14),
+[SaltsUtils 0.1.15](https://github.com/qigao/salts-utils/releases/tag/v0.1.15), and
+[CNet 0.1.28](https://github.com/qigao/salts-cnet/releases/tag/v0.1.28).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
 matched release set. The infrastructure checkout must
@@ -211,17 +211,17 @@ checked native disposal; close is a control-plane operation that may block.
 See [async query ownership](orm/stream-async.md).
 
 The shared [SDK matrix](.github/ci/sdk-matrix.json) defines seven production
-qualifications matching the CNet 0.1.22 published SDK set: Linux Clang x64/ARM64,
+profiles: Linux Clang x64/ARM64,
 macOS Clang ARM64, Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
-SaltsUtils 0.1.12 supplies the 16 KiB-aligned Android DataBind runtime included in these SDKs.
+TurboDB 0.1.10 qualified these profiles with CNet 0.1.22 and SaltsUtils 0.1.12.
+Those SDKs include the 16 KiB-aligned Android DataBind runtime.
 The five desktop profiles run the Slate local suite after the full build; Android
 profiles cross-build, install, and verify every installed shared library's ELF
 LOAD alignment is at least 16 KiB. Android device execution and live database
 E2E beyond the Linux x64 MySQL gate remain separate validation requirements.
 
-The previous 0.1.5 release also qualified GCC, MSVC, ASan+UBSan and TSan SDK
-variants. Those six variants are not qualified or published by this release:
-CNet 0.1.22 does not publish matching archives. Existing local build/test
+TurboDB 0.1.5 also qualified GCC, MSVC, ASan+UBSan and TSan SDK
+variants. TurboDB 0.1.10 publishes the seven profiles above. Existing local build/test
 presets are retained for explicitly matched SDK sets, not as an implicit
 fallback to earlier releases or an uninstrumented sanitizer dependency.
 See #231 for restoring the additional qualification profiles when coherent
