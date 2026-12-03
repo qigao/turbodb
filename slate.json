@@ -207,7 +207,7 @@
           "-Wformat=2",
           "-Wundef",
           "-Werror=float-equal",
-          "-Wshadow",
+          "-Wshadow=local",
           "-Wcast-align",
           "-Wunused",
           "-Wnull-dereference",
