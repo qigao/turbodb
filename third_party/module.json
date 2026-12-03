@@ -303,7 +303,7 @@
           "public": {
             "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts.lib"]
           },
-          "runtimeBins": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/bin/salts.dll"],
+          "runtimeBins": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/bin/libsalts.dll"],
           "install": {
             "headers": [
               {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts.lib", "to": "lib"}
@@ -351,7 +351,7 @@
             "driver": "msvc"
           },
           "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/saltscore_tinytest.lib"]
+            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/tinytest.lib"]
           }
         },
         {
@@ -359,7 +359,7 @@
             "driver": ["llvm-mingw", "clang", "gcc"]
           },
           "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_tinytest.a"]
+            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libtinytest.a"]
           }
         }
       ],
