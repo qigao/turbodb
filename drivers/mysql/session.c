@@ -1809,7 +1809,7 @@ static void mysql_session_on_send(
 
 static void mysql_session_on_state(
     void *user, cnet_connection connection, cnet_connection_state state,
-    const cnet_error *cnet_error) {
+    const cnet_error *transport_error) {
   mysql_session_t *session = (mysql_session_t *)user;
 
   if (session == NULL)
@@ -1839,13 +1839,13 @@ static void mysql_session_on_state(
     return;
 
   if (state == CNET_CONNECTION_FAILED) {
-    if (session->error != NULL && cnet_error != NULL) {
-      session->error->cnet_status = cnet_error->status;
-      session->error->cnet_native_status = cnet_error->native_status;
-      if (cnet_error->stage != NULL)
+    if (session->error != NULL && transport_error != NULL) {
+      session->error->cnet_status = transport_error->status;
+      session->error->cnet_native_status = transport_error->native_status;
+      if (transport_error->stage != NULL)
         (void)snprintf(session->error->stage,
                        sizeof(session->error->stage), "%s",
-                       cnet_error->stage);
+                       transport_error->stage);
     }
     mysql_session_set_transport_error(
         session, MYSQL_SESSION_IO,
