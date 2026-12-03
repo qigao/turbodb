@@ -122,8 +122,9 @@ slate install --preset release --prefix build/slate-stage
 
 Use `tests-mingw` to pin Windows LLVM-MinGW. For MSVC, use `tests-msvc` and
 `release-msvc` with `VSDEVCMD_BAT` and the ABI-matched `TURBODB_MSVC_*` roots.
-Studio requires Scintilla and Lexilla from that triplet. Its build task
-downloads OpenWTL 0.1.2 and verifies the archive before extracting it.
+Studio builds Scintilla and Lexilla with the selected Slate toolchain. The
+build verifies their source archives and the OpenWTL 0.1.2 archive before
+extracting them.
 Build outputs default to `out/<preset>/<platform>/<toolchain>/`.
 The archived `tidessql/` subtree preserves the source and tests outside the
 product build and SDK.
@@ -188,8 +189,8 @@ Before selecting a new SDK root, verify the public release manifest, producer CI
 platform/compiler, archive size and SHA-256. Preserve the original SDK archive.
 The shared vcpkg-cache `resolve-release` and `locked` operations restore the
 selected preinstalled archive. Prepare TurboDB's complete vcpkg manifest before
-configuration on every platform; the shared warm-up archive omits
-libpq on macOS/Android and Studio's Scintilla/Lexilla on Windows.
+configuration on every platform. The shared warm-up archive omits libpq
+on macOS and Android.
 Slate consumes the prepared vcpkg triplet directly. The generator packages are Re2c 4.6.7 and Lemon 1.0.0 from that same cache release.
 Lemon's executable and `share/lemon/lempar.c` must come from the same host package.
 

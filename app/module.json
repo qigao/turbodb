@@ -80,11 +80,11 @@
             "to": "bin"
           },
           {
-            "from": "$vcpkg/share/scintilla/copyright",
+            "from": "$builddir/studio-editors/licenses/scintilla/copyright",
             "to": "share/licenses/scintilla"
           },
           {
-            "from": "$vcpkg/share/lexilla/copyright",
+            "from": "$builddir/studio-editors/licenses/lexilla/copyright",
             "to": "share/licenses/lexilla"
           },
           {
@@ -286,9 +286,185 @@
         "os": "windows"
       },
       "public": {
-        "requiredIncludeDirs": ["$vcpkg/include/scintilla", "$vcpkg/include/lexilla"]
+        "includeDirs": [
+          "$builddir/studio-editors/include/scintilla",
+          "$builddir/studio-editors/include/lexilla"
+        ]
       },
-      "runtimeBins": ["$vcpkg/bin/Scintilla.dll", "$vcpkg/bin/Lexilla.dll"]
+      "runtimeBins": [
+        "$builddir/studio-editors/bin/Scintilla.dll",
+        "$builddir/studio-editors/bin/Lexilla.dll"
+      ],
+      "variants": [
+        {
+          "when": {
+            "driver": "llvm-mingw",
+            "arch": "x64"
+          },
+          "preTasks": [
+            {
+              "name": "build_studio_editors",
+              "tool": "python",
+              "inputs": [
+                "$root/app/build_editors.py",
+                "$root/app/editor-sources.json",
+                "$root/slates/Platforms.json",
+                "$root/slates/Tools.json",
+                "$root/slates/templates/artifact-names.json.j2",
+                "$root/slates/templates/build.ninja.j2",
+                "$root/slates/templates/link_elf.json.j2",
+                "$root/slates/templates/link_macho.json.j2",
+                "$root/slates/templates/link_msvc.json.j2"
+              ],
+              "outputs": [
+                "$builddir/studio-editors/bin/Scintilla.dll",
+                "$builddir/studio-editors/bin/Lexilla.dll",
+                "$builddir/studio-editors/include/scintilla/Scintilla.h",
+                "$builddir/studio-editors/include/scintilla/ILexer.h",
+                "$builddir/studio-editors/include/scintilla/Sci_Position.h",
+                "$builddir/studio-editors/include/lexilla/SciLexer.h",
+                "$builddir/studio-editors/include/lexilla/Lexilla.h",
+                "$builddir/studio-editors/licenses/scintilla/copyright",
+                "$builddir/studio-editors/licenses/lexilla/copyright"
+              ],
+              "args": [
+                "$root/app/build_editors.py",
+                "$builddir/studio-editors",
+                "llvm-mingw",
+                "x64",
+                "${envPath:LLVM_MINGW_ROOT}",
+                "${envPath:VCPKG_INSTALLED_DIR}"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "driver": "llvm-mingw",
+            "arch": "arm64"
+          },
+          "preTasks": [
+            {
+              "name": "build_studio_editors",
+              "tool": "python",
+              "inputs": [
+                "$root/app/build_editors.py",
+                "$root/app/editor-sources.json",
+                "$root/slates/Platforms.json",
+                "$root/slates/Tools.json",
+                "$root/slates/templates/artifact-names.json.j2",
+                "$root/slates/templates/build.ninja.j2",
+                "$root/slates/templates/link_elf.json.j2",
+                "$root/slates/templates/link_macho.json.j2",
+                "$root/slates/templates/link_msvc.json.j2"
+              ],
+              "outputs": [
+                "$builddir/studio-editors/bin/Scintilla.dll",
+                "$builddir/studio-editors/bin/Lexilla.dll",
+                "$builddir/studio-editors/include/scintilla/Scintilla.h",
+                "$builddir/studio-editors/include/scintilla/ILexer.h",
+                "$builddir/studio-editors/include/scintilla/Sci_Position.h",
+                "$builddir/studio-editors/include/lexilla/SciLexer.h",
+                "$builddir/studio-editors/include/lexilla/Lexilla.h",
+                "$builddir/studio-editors/licenses/scintilla/copyright",
+                "$builddir/studio-editors/licenses/lexilla/copyright"
+              ],
+              "args": [
+                "$root/app/build_editors.py",
+                "$builddir/studio-editors",
+                "llvm-mingw",
+                "arm64",
+                "${envPath:LLVM_MINGW_ROOT}",
+                "${envPath:VCPKG_INSTALLED_DIR}"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "driver": "msvc",
+            "arch": "x64"
+          },
+          "preTasks": [
+            {
+              "name": "build_studio_editors",
+              "tool": "python",
+              "inputs": [
+                "$root/app/build_editors.py",
+                "$root/app/editor-sources.json",
+                "$root/slates/Platforms.json",
+                "$root/slates/Tools.json",
+                "$root/slates/templates/artifact-names.json.j2",
+                "$root/slates/templates/build.ninja.j2",
+                "$root/slates/templates/link_elf.json.j2",
+                "$root/slates/templates/link_macho.json.j2",
+                "$root/slates/templates/link_msvc.json.j2"
+              ],
+              "outputs": [
+                "$builddir/studio-editors/bin/Scintilla.dll",
+                "$builddir/studio-editors/bin/Lexilla.dll",
+                "$builddir/studio-editors/include/scintilla/Scintilla.h",
+                "$builddir/studio-editors/include/scintilla/ILexer.h",
+                "$builddir/studio-editors/include/scintilla/Sci_Position.h",
+                "$builddir/studio-editors/include/lexilla/SciLexer.h",
+                "$builddir/studio-editors/include/lexilla/Lexilla.h",
+                "$builddir/studio-editors/licenses/scintilla/copyright",
+                "$builddir/studio-editors/licenses/lexilla/copyright"
+              ],
+              "args": [
+                "$root/app/build_editors.py",
+                "$builddir/studio-editors",
+                "msvc",
+                "x64",
+                "${envPath:VSDEVCMD_BAT}",
+                "${envPath:TURBODB_MSVC_VCPKG_INSTALLED_DIR}"
+              ]
+            }
+          ]
+        },
+        {
+          "when": {
+            "driver": "msvc",
+            "arch": "arm64"
+          },
+          "preTasks": [
+            {
+              "name": "build_studio_editors",
+              "tool": "python",
+              "inputs": [
+                "$root/app/build_editors.py",
+                "$root/app/editor-sources.json",
+                "$root/slates/Platforms.json",
+                "$root/slates/Tools.json",
+                "$root/slates/templates/artifact-names.json.j2",
+                "$root/slates/templates/build.ninja.j2",
+                "$root/slates/templates/link_elf.json.j2",
+                "$root/slates/templates/link_macho.json.j2",
+                "$root/slates/templates/link_msvc.json.j2"
+              ],
+              "outputs": [
+                "$builddir/studio-editors/bin/Scintilla.dll",
+                "$builddir/studio-editors/bin/Lexilla.dll",
+                "$builddir/studio-editors/include/scintilla/Scintilla.h",
+                "$builddir/studio-editors/include/scintilla/ILexer.h",
+                "$builddir/studio-editors/include/scintilla/Sci_Position.h",
+                "$builddir/studio-editors/include/lexilla/SciLexer.h",
+                "$builddir/studio-editors/include/lexilla/Lexilla.h",
+                "$builddir/studio-editors/licenses/scintilla/copyright",
+                "$builddir/studio-editors/licenses/lexilla/copyright"
+              ],
+              "args": [
+                "$root/app/build_editors.py",
+                "$builddir/studio-editors",
+                "msvc",
+                "arm64",
+                "${envPath:VSDEVCMD_BAT}",
+                "${envPath:TURBODB_MSVC_VCPKG_INSTALLED_DIR}"
+              ]
+            }
+          ]
+        }
+      ]
     }
   }
 }

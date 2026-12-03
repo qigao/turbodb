@@ -1,0 +1,10 @@
+{
+  "scintilla": {
+    "url": "https://codeload.github.com/jrsoftware/scintilla/tar.gz/0583df2dc4a988bd91d892399de73373264c13a2",
+    "sha256": "c20c72a4720d829de00353b23b1a5a7240b2acf0e3739f62f110d7e34887c9c6"
+  },
+  "lexilla": {
+    "url": "https://codeload.github.com/ScintillaOrg/lexilla/tar.gz/1dc209de60c86cc9af615b6ebfa8466e5db4a931",
+    "sha256": "68e7de5612e57d39ccbcceabb4d3beaa30e8ab59359d7a3f06ae5b82e611648a"
+  }
+}

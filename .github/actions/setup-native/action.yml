@@ -143,9 +143,9 @@ runs:
     - uses: actions/cache@v4
       with:
         path: ${{ env.VCPKG_BINARY_CACHE }}
-        key: vcpkg-v3-${{ inputs.profile }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('vcpkg*.json','app/vcpkg-ports/**') }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: vcpkg-v3-${{ inputs.profile }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('vcpkg*.json') }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          vcpkg-v3-${{ inputs.profile }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('vcpkg*.json','app/vcpkg-ports/**') }}-
+          vcpkg-v3-${{ inputs.profile }}-${{ steps.vcpkg.outputs.cache_revision }}-${{ hashFiles('vcpkg*.json') }}-
     - name: Complete the declared vcpkg manifest before product configuration
       shell: pwsh
       env:
@@ -153,7 +153,7 @@ runs:
         HOST_TRIPLET: ${{ inputs.host-triplet }}
       run: |
         $ErrorActionPreference = 'Stop'
-        # The warm-up SDK omits libpq on some targets and Windows editor ports.
+        # The warm-up SDK omits libpq on some targets.
         # This is the declared manifest install, using its pinned baseline and selected compiler.
         $vcpkg = Join-Path $env:VCPKG_ROOT 'vcpkg'
         $arguments = @('install',"--triplet=$env:TARGET_TRIPLET","--host-triplet=$env:HOST_TRIPLET",

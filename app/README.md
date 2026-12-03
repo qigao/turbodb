@@ -16,8 +16,11 @@ repository-owned ATL implementation and WTL 10.0.10320, plus their Windows
 UI/COM dependencies. The application keeps ownership of COM initialization.
 Microsoft ATL and the separate vcpkg `wtl` port are not required.
 
-The Windows vcpkg dependencies supply Scintilla for the editor and Lexilla for
-lexing. These UI dependencies remain private to Studio and its window tests.
+The Studio build downloads and verifies the Scintilla and Lexilla archives
+selected in [editor-sources.json](editor-sources.json). Slate builds both
+DLLs with the application compiler and architecture. Studio and its window
+tests use the staged headers and DLLs. The SDK installs the original
+copyright notices with those DLLs.
 
 ## Build
 
