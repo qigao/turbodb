@@ -36,20 +36,15 @@ being returned as text.
 
 ## C API
 
-Add TurboDB to the build with `add_subdirectory`, include `orm.h` /
-`orm_runtime.h`, and link `Orm::C`. The generic shared core owns query
+Import the installed `turbo_orm` Slate package, include `orm.h` or
+`orm_runtime.h`, and add `turbo_orm` to the application's dependencies. The generic shared core owns query
 planning, result/Publisher plumbing and the canonical Driver runtime.
 Database-native dependencies stay in Driver modules rather than the generic
 core.
 
-```cmake
-target_link_libraries(app PRIVATE Orm::C)
-```
-
 New connections use an explicit `orm_runtime_t` and an explicitly supplied
 Driver module path. Driver deployment is independent of the core library.
-The build no longer generates an `OrmConfig.cmake` package; `Orm::C` and
-`Orm::Cpp` are exported by the installed TurboDB package.
+The installed TurboDB SDK provides `turbo_orm` and `orm_cpp`.
 
 ### Plugin architecture and ownership
 

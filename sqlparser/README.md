@@ -2,8 +2,7 @@
 
 独立 C11 SQL 解析模块，显式支持 MySQL / SQLite 两种方言的常用语法子集。
 使用 re2c 分词、仓库自带 Lemon 生成 LALR 解析器，输出只读 AST。
-Slate target 为 `sqlparser`，安装后的 CMake 消费接口为
-`TurboDB::SqlParser`，公开头文件为 `<sqlparser/sqlparser.h>`。
+Slate target 为 `sqlparser`，公开头文件为 `<sqlparser/sqlparser.h>`。
 
 ## 语法范围
 
@@ -515,8 +514,7 @@ slate test --preset tests-sqlite-limit --filter sqlparser_
 ```
 
 两个 preset 分别向 SQLite Lemon 语法和公开能力宏传入对应设置，生成的源码和
-测试报告在各自构建目录中。安装包导出 `sqlparser` 供 Slate 消费，
-`TurboDB::SqlParser` 供 CMake 消费。
+测试报告在各自构建目录中。安装包导出 `sqlparser` 供 Slate 消费。
 
 测试覆盖常用语句及 AST 内容、优先级、UNION 排序归属、带长度且无 NUL 的输入、
 截断前缀、非法尾字符、原输入改写后的所有权、批次失败原子性、四项资源边界、

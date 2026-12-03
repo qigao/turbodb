@@ -372,3 +372,7 @@ JUnit 为 `build/native-release-user/ctest-release.xml`。
   没有增加共享 stop flag、原子变量或新的同步框架。
 - 本地正式完整 build 与 CTest 92/92 通过，日志为
   build/ci-sanitizer-fixes-{build,ctest}.log；sanitizer 的实际运行以新 CI 为准。
+
+## Slate SDK 清理
+
+- SDK 开发组件使用 Slate package 与 pkg-config 元数据。Salts 版本检查使用 CI 已生成的 `sdk-restore-receipt.json`，并保留 MySQL 的 SaltsCNet 0.1.14 下限。已归档的 `tidessql/` 保留源码与测试数据。Windows LLVM-MinGW 完整 `tests-mingw` 构建通过，`--label local` 的 92 项测试通过，SDK 安装未包含 TurboDB 的旧消费配置。

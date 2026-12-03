@@ -1,13 +1,20 @@
-"""Validate the version declared by the selected legacy Salts SDK release."""
+"""Validate the version in a verified Salts SDK restore receipt."""
 
-import re
+import argparse
+import json
 import sys
 from pathlib import Path
 
-metadata, expected, stamp = sys.argv[1:]
-version = re.search(r'^set\(PACKAGE_VERSION "([^"]+)"\)', Path(metadata).read_text(encoding="utf-8"), re.M)
-if not version or version[1] != expected:
-    sys.exit(f"{metadata}: expected {expected}, found {version[1] if version else 'no package version'}")
-if Path(metadata).name == "SaltsCNetConfigVersion.cmake" and tuple(map(int, expected.split("."))) < (0, 1, 14):
-    sys.exit("MySQL authentication requires SaltsCNet 0.1.14 or newer")
-Path(stamp).write_text(expected + "\n", encoding="ascii")
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("metadata", type=Path)
+parser.add_argument("expected")
+parser.add_argument("stamp", type=Path)
+parser.add_argument("--minimum")
+args = parser.parse_args()
+
+version = json.loads(args.metadata.read_text(encoding="utf-8"))["version"]
+if version != args.expected:
+    sys.exit(f"{args.metadata}: expected {args.expected}, found {version}")
+if args.minimum and tuple(map(int, version.split("."))) < tuple(map(int, args.minimum.split("."))):
+    sys.exit(f"{args.metadata}: requires {args.minimum} or newer, found {version}")
+args.stamp.write_text(version + "\n", encoding="ascii")

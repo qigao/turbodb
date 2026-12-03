@@ -19,10 +19,6 @@
           {
             "from": "$builddir/include",
             "to": "include"
-          },
-          {
-            "from": "slates/sdk/*.cmake",
-            "to": "lib/cmake/TurboDB"
           }
         ],
         "assets": [

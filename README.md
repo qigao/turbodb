@@ -125,7 +125,8 @@ Use `tests-mingw` to pin Windows LLVM-MinGW. For MSVC, use `tests-msvc` and
 Studio requires Scintilla and Lexilla from that triplet. Its build task
 downloads OpenWTL 0.1.2 and verifies the archive before extracting it.
 Build outputs default to `out/<preset>/<platform>/<toolchain>/`.
-The archived `tidessql/` subtree is outside the product build and SDK.
+The archived `tidessql/` subtree preserves the source and tests outside the
+product build and SDK.
 
 #### Protocol benchmarks
 
@@ -332,9 +333,8 @@ runtime dependencies beside their executable. The ORM requires DataBind and
 the PostgreSQL driver also requires CNet and libpq.
 Consumers can import `share/slate/<target>/pkg.json` through `libraries` and
 link `turbo_orm`, `orm_cpp`, `tedis`, `sqlparser` or `turbodb_mysql`.
-The dev component also includes pkg-config metadata and the existing
-`find_package(TurboDB CONFIG)` interface for CMake consumers. The latter
-uses the Salts and CMeta imported targets supplied by the consuming project.
+The dev component also includes pkg-config metadata. Import the matching
+Salts and CMeta SDKs for the selected components.
 
 The project uses one build graph for local development and all seven release profiles.
 Module-local Slate tasks own generated sources, test fixtures and install inputs.

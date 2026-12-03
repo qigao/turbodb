@@ -1,7 +1,0 @@
-include_guard(DIRECTORY)
-include("${CMAKE_CURRENT_LIST_DIR}/TurboDBTargets.cmake")
-_turbodb_import(Orm::C SHARED turbo_orm include/shared/orm)
-target_link_libraries(Orm::C INTERFACE TurboDB::Types Salts::Core CMeta::CFlow)
-_turbodb_import(Orm::Cpp INTERFACE orm_cpp include/shared/orm)
-target_compile_features(Orm::Cpp INTERFACE cxx_std_17)
-target_link_libraries(Orm::Cpp INTERFACE Orm::C)

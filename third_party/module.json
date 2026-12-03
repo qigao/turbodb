@@ -24,12 +24,12 @@
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cmake/SaltsBase/SaltsBaseConfigVersion.cmake"
+                "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/sdk-restore-receipt.json"
               ],
               "outputs": ["$builddir/sdk-inputs/SaltsBase.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cmake/SaltsBase/SaltsBaseConfigVersion.cmake",
+                "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_BASE_VERSION}",
                 "$builddir/sdk-inputs/SaltsBase.version"
               ]
@@ -57,12 +57,12 @@
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:SALTS_BASE_ROOT}/lib/cmake/SaltsBase/SaltsBaseConfigVersion.cmake"
+                "${envPath:SALTS_BASE_ROOT}/sdk-restore-receipt.json"
               ],
               "outputs": ["$builddir/sdk-inputs/SaltsBase.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:SALTS_BASE_ROOT}/lib/cmake/SaltsBase/SaltsBaseConfigVersion.cmake",
+                "${envPath:SALTS_BASE_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_BASE_VERSION}",
                 "$builddir/sdk-inputs/SaltsBase.version"
               ]
@@ -92,12 +92,12 @@
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmake/CMeta/CMetaConfigVersion.cmake"
+                "${envPath:TURBODB_MSVC_CMETA_ROOT}/sdk-restore-receipt.json"
               ],
               "outputs": ["$builddir/sdk-inputs/CMeta.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmake/CMeta/CMetaConfigVersion.cmake",
+                "${envPath:TURBODB_MSVC_CMETA_ROOT}/sdk-restore-receipt.json",
                 "${env:CMETA_VERSION}",
                 "$builddir/sdk-inputs/CMeta.version"
               ]
@@ -120,11 +120,11 @@
             {
               "name": "verify_cmeta",
               "tool": "python",
-              "inputs": ["$root/slates/check_sdk_version.py", "${envPath:CMETA_ROOT}/lib/cmake/CMeta/CMetaConfigVersion.cmake"],
+              "inputs": ["$root/slates/check_sdk_version.py", "${envPath:CMETA_ROOT}/sdk-restore-receipt.json"],
               "outputs": ["$builddir/sdk-inputs/CMeta.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:CMETA_ROOT}/lib/cmake/CMeta/CMetaConfigVersion.cmake",
+                "${envPath:CMETA_ROOT}/sdk-restore-receipt.json",
                 "${env:CMETA_VERSION}",
                 "$builddir/sdk-inputs/CMeta.version"
               ]
@@ -154,12 +154,12 @@
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/lib/cmake/SaltsUtils/SaltsUtilsConfigVersion.cmake"
+                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/sdk-restore-receipt.json"
               ],
               "outputs": ["$builddir/sdk-inputs/SaltsUtils.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/lib/cmake/SaltsUtils/SaltsUtilsConfigVersion.cmake",
+                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_UTILS_VERSION}",
                 "$builddir/sdk-inputs/SaltsUtils.version"
               ]
@@ -184,12 +184,12 @@
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:SALTS_UTILS_ROOT}/lib/cmake/SaltsUtils/SaltsUtilsConfigVersion.cmake"
+                "${envPath:SALTS_UTILS_ROOT}/sdk-restore-receipt.json"
               ],
               "outputs": ["$builddir/sdk-inputs/SaltsUtils.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:SALTS_UTILS_ROOT}/lib/cmake/SaltsUtils/SaltsUtilsConfigVersion.cmake",
+                "${envPath:SALTS_UTILS_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_UTILS_VERSION}",
                 "$builddir/sdk-inputs/SaltsUtils.version"
               ]
@@ -222,14 +222,15 @@
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/lib/cmake/SaltsCNet/SaltsCNetConfigVersion.cmake"
+                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/sdk-restore-receipt.json"
               ],
               "outputs": ["$builddir/sdk-inputs/SaltsCNet.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/lib/cmake/SaltsCNet/SaltsCNetConfigVersion.cmake",
+                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_CNET_VERSION}",
-                "$builddir/sdk-inputs/SaltsCNet.version"
+                "$builddir/sdk-inputs/SaltsCNet.version",
+                "--minimum", "0.1.14"
               ]
             }
           ]
@@ -255,14 +256,15 @@
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:SALTS_CNET_ROOT}/lib/cmake/SaltsCNet/SaltsCNetConfigVersion.cmake"
+                "${envPath:SALTS_CNET_ROOT}/sdk-restore-receipt.json"
               ],
               "outputs": ["$builddir/sdk-inputs/SaltsCNet.version"],
               "args": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:SALTS_CNET_ROOT}/lib/cmake/SaltsCNet/SaltsCNetConfigVersion.cmake",
+                "${envPath:SALTS_CNET_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_CNET_VERSION}",
-                "$builddir/sdk-inputs/SaltsCNet.version"
+                "$builddir/sdk-inputs/SaltsCNet.version",
+                "--minimum", "0.1.14"
               ]
             }
           ]

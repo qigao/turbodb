@@ -122,10 +122,10 @@ jobs:
           }
           $slate | ConvertTo-Json | Set-Content "$root/slate.json" -Encoding utf8
           $packages = @(
-            @{repo='salts-base'; key='SALTS_BASE'; package='SaltsBase'; version=$env:SALTS_BASE_VERSION},
-            @{repo='cmeta'; key='CMETA'; package='CMeta'; version=$env:CMETA_VERSION},
-            @{repo='salts-utils'; key='SALTS_UTILS'; package='SaltsUtils'; version=$env:SALTS_UTILS_VERSION},
-            @{repo='salts-cnet'; key='SALTS_CNET'; package='SaltsCNet'; version=$env:SALTS_CNET_VERSION}
+            @{repo='salts-base'; key='SALTS_BASE'; version=$env:SALTS_BASE_VERSION},
+            @{repo='cmeta'; key='CMETA'; version=$env:CMETA_VERSION},
+            @{repo='salts-utils'; key='SALTS_UTILS'; version=$env:SALTS_UTILS_VERSION},
+            @{repo='salts-cnet'; key='SALTS_CNET'; version=$env:SALTS_CNET_VERSION}
           )
           $records = @()
           foreach ($p in $packages) {
@@ -146,7 +146,6 @@ jobs:
               $producerUrl = $manifest.ci.url
               $tree = $manifest.sourceTree
               if ($manifest.ci.conclusion -cne 'success') { throw 'SDK manifest records an unsuccessful producer' }
-              if ($p.repo -eq 'cmeta' -and $manifest.cmakePackage -cne $p.package) { throw 'CMeta package mismatch' }
             } elseif ($p.repo -eq 'salts-cnet') {
               # CNet's published manifest binds the recorded run and attempt to the tag.
               if ($manifest.schema -ne 1 -or $manifest.tag -cne $release.tag_name -or
