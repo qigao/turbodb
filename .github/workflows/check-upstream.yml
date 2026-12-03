@@ -1,0 +1,23 @@
+name: Check Upstream SDK Releases
+
+on:
+  schedule:
+    - cron: '0 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  watch:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - repository: qigao/salts-utils
+            version-key: SALTS_UTILS_VERSION
+    uses: qigao/salts-base/.github/workflows/check-upstream-sdk.yml@a455aa90bb2ad5d094567c1a9b6367b31c1ac34c
+    with:
+      upstream: ${{ matrix.repository }}
+      version-key: ${{ matrix.version-key }}
