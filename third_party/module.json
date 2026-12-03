@@ -486,11 +486,11 @@
             "driver": "msvc"
           },
           "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/saltscore_cserde.lib"]
+            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cserde.lib"]
           },
           "install": {
             "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/saltscore_cserde.lib", "to": "lib"}
+              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cserde.lib", "to": "lib"}
             ]
           }
         },
@@ -499,11 +499,11 @@
             "driver": ["llvm-mingw", "gcc", "clang"]
           },
           "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_cserde.a"]
+            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libcserde.a"]
           },
           "install": {
             "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsaltscore_cserde.a", "to": "lib"}
+              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libcserde.a", "to": "lib"}
             ]
           }
         }
