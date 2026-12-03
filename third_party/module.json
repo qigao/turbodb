@@ -793,7 +793,10 @@
           },
           "runtimeBins": [
             "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.so"
-          ]
+          ],
+          "install": {
+            "headers": [{"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.so", "to": "lib"}]
+          }
         },
         {
           "when": {
@@ -806,7 +809,10 @@
           },
           "runtimeBins": [
             "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dylib"
-          ]
+          ],
+          "install": {
+            "headers": [{"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dylib", "to": "lib"}]
+          }
         }
       ]
     },
