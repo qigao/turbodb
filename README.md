@@ -173,9 +173,9 @@ guard-page input bounds, output capacity and in-place lowering.
 Select exact published versions through the parent environment or `.env`.
 The configured versions are [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
 [SaltsBase 0.1.17](https://github.com/qigao/salts-base/releases/tag/v0.1.17),
-[CMeta 0.1.14](https://github.com/qigao/cmeta/releases/tag/v0.1.14),
-[SaltsUtils 0.1.15](https://github.com/qigao/salts-utils/releases/tag/v0.1.15), and
-[CNet 0.1.28](https://github.com/qigao/salts-cnet/releases/tag/v0.1.28).
+[CMeta 0.1.15](https://github.com/qigao/cmeta/releases/tag/v0.1.15),
+[SaltsUtils 0.1.16](https://github.com/qigao/salts-utils/releases/tag/v0.1.16), and
+[CNet 0.1.29](https://github.com/qigao/salts-cnet/releases/tag/v0.1.29).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
 matched release set. The infrastructure checkout must

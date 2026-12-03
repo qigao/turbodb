@@ -36,9 +36,9 @@ env:
   GH_TOKEN: ${{ github.token }}
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
-  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.14' }}
-  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.15' }}
-  SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.28' }}
+  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.15' }}
+  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.16' }}
+  SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.29' }}
 
 jobs:
   prepare:

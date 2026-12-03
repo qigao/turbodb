@@ -365,44 +365,10 @@
       ],
       "testOnly": true
     },
-    "saltsbase_coroutine": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/coroutine.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/coroutine.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libcoroutine.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
     "saltsbase_native_io": {
       "kind": "prebuilt",
       "public": {
-        "deps": ["saltsbase_coroutine", "saltsbase_core", "saltsbase_headers"]
+        "deps": ["saltsbase_core", "saltsbase_headers"]
       },
       "variants": [
         {
