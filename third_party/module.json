@@ -730,10 +730,90 @@
         }
       ]
     },
+    "saltsbase_parser_regex": {
+      "kind": "prebuilt",
+      "variants": [
+        {
+          "when": {
+            "driver": "llvm-mingw",
+            "os": "windows"
+          },
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dll.a"
+            ]
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_BASE_ROOT}/bin/libsalts_parser_regex.dll",
+            "${envPath:SALTS_BASE_ROOT}/bin/libpcre2-8.dll"
+          ],
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dll.a",
+                "to": "lib"
+              }
+            ]
+          }
+        },
+        {
+          "when": {
+            "driver": "msvc",
+            "os": "windows"
+          },
+          "public": {
+            "libs": [
+              "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts_parser_regex.lib"
+            ]
+          },
+          "runtimeBins": [
+            "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/bin/libsalts_parser_regex.dll",
+            "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/bin/pcre2-8.dll"
+          ],
+          "install": {
+            "headers": [
+              {
+                "from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts_parser_regex.lib",
+                "to": "lib"
+              }
+            ]
+          }
+        },
+        {
+          "when": {
+            "os": [
+              "linux",
+              "android"
+            ]
+          },
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.so"
+            ]
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.so"
+          ]
+        },
+        {
+          "when": {
+            "os": "macos"
+          },
+          "public": {
+            "libs": [
+              "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dylib"
+            ]
+          },
+          "runtimeBins": [
+            "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dylib"
+          ]
+        }
+      ]
+    },
     "saltsutils_databind": {
       "kind": "prebuilt",
       "public": {
-        "deps": ["saltsbase_core", "cmeta_cmeta", "cmeta_cstl", "saltsbase_cserde", "cmeta_cflow", "saltsutils_headers"]
+        "deps": ["saltsbase_core", "saltsbase_parser_regex", "cmeta_cmeta", "cmeta_cstl", "saltsbase_cserde", "cmeta_cflow", "saltsutils_headers"]
       },
       "variants": [
         {
