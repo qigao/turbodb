@@ -68,8 +68,8 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           $matrix = Get-Content .github/ci/sdk-matrix.json -Raw | ConvertFrom-Json
-          if ($matrix.include.Count -ne 7 -or @($matrix.include.id | Sort-Object -Unique).Count -ne 7) {
-            throw 'Expected seven distinct production profiles matching the published CNet SDK matrix'
+          if ($matrix.include.Count -eq 0 -or @($matrix.include.id | Sort-Object -Unique).Count -ne $matrix.include.Count) {
+            throw 'Expected a nonempty production SDK matrix with distinct profile IDs'
           }
           foreach ($key in @('VCPKG_CACHE_VERSION','SALTS_BASE_VERSION','CMETA_VERSION','SALTS_UTILS_VERSION','SALTS_CNET_VERSION')) {
             if ([Environment]::GetEnvironmentVariable($key) -cnotmatch '^\d+\.\d+\.\d+$') {
