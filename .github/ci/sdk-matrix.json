@@ -1,6 +1,18 @@
 {
   "include": [
     {
+      "id": "linux-gcc-x64",
+      "runner": "ubuntu-24.04",
+      "compiler": "gcc",
+      "sdk": "linux-gcc-x64",
+      "cnet": "linux-gcc-x64",
+      "triplet": "x64-linux",
+      "host_triplet": "x64-linux",
+      "host": "linux-x64",
+      "preset": "tests-linux-gcc-x64",
+      "test": true
+    },
+    {
       "id": "linux-clang-x64",
       "runner": "ubuntu-24.04",
       "compiler": "clang",
