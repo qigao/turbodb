@@ -43,7 +43,7 @@
           "install": {
             "assets": [
               {
-                "from": "$builddir/lib/libtedis.so.0.1.12",
+                "from": "$builddir/lib/libtedis.so.0.1.13",
                 "to": "lib"
               }
             ]
@@ -58,8 +58,8 @@
             {
               "name": "tedis_release_name",
               "program": "ln",
-              "args": ["-sfn", "libtedis.so", "$builddir/lib/libtedis.so.0.1.12"],
-              "outputs": ["$builddir/lib/libtedis.so.0.1.12"]
+              "args": ["-sfn", "libtedis.so", "$builddir/lib/libtedis.so.0.1.13"],
+              "outputs": ["$builddir/lib/libtedis.so.0.1.13"]
             }
           ]
         },
@@ -71,7 +71,7 @@
           "install": {
             "assets": [
               {
-                "from": "$builddir/lib/libtedis.0.1.12.dylib",
+                "from": "$builddir/lib/libtedis.0.1.13.dylib",
                 "to": "lib"
               }
             ]
@@ -86,8 +86,8 @@
             {
               "name": "tedis_release_name",
               "program": "ln",
-              "args": ["-sfn", "libtedis.dylib", "$builddir/lib/libtedis.0.1.12.dylib"],
-              "outputs": ["$builddir/lib/libtedis.0.1.12.dylib"]
+              "args": ["-sfn", "libtedis.dylib", "$builddir/lib/libtedis.0.1.13.dylib"],
+              "outputs": ["$builddir/lib/libtedis.0.1.13.dylib"]
             }
           ]
         }

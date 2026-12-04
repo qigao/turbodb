@@ -1,6 +1,6 @@
 {
   "name": "turbodb",
-  "version-semver": "0.1.12",
+  "version-semver": "0.1.13",
   "dependencies": [
     "sqlite3",
     {
