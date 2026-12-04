@@ -376,3 +376,24 @@ JUnit 为 `build/native-release-user/ctest-release.xml`。
 ## Slate SDK 清理
 
 - SDK 开发组件使用 Slate package 与 pkg-config 元数据。Salts 版本检查使用 CI 已生成的 `sdk-restore-receipt.json`，并保留 MySQL 的 SaltsCNet 0.1.14 下限。已归档的 `tidessql/` 保留源码与测试数据。Windows LLVM-MinGW 完整 `tests-mingw` 构建通过，`--label local` 的 92 项测试通过，SDK 安装未包含 TurboDB 的旧消费配置。
+
+## Slate 包依赖导出（2026-12-04）
+
+- TurboDB 改用 Slate 0.1.26。SaltsBase、CMeta、SaltsUtils 和 SaltsCNet
+  从已发布 SDK 的 `pkg.json` 导入，SQLite 和 libpq 由 vcpkg provider 解析。
+  Tedis 和 ORM 的 SDK 开启 `install.packageDeps`，按发布包名和精确版本引用
+  上游。旧版导出将上游 DLL 写入两个包的 `runtimeBins`，与消费者直接导入
+  同一份 Salts SDK 时产生运行时暂存冲突。
+- LLVM-MinGW 和 Android 的编译器运行库与 SaltsBase 包使用同一个 SDK
+  路径。Studio 的 Scintilla 和 Lexilla 静态链接编译器运行库，其独立
+  编译配置直接复用平台清单并移除该工具链的运行库暂存项。
+- Windows x64 使用 `tests-mingw` preset，依次运行 `slate doctor`、
+  `slate build`、`slate test --label local` 和
+  `slate install --components runtime,dev,symbols`。本地测试通过 92 项，
+  七个包的 CI 元数据检查通过，安装保留 SaltsBase 和 SaltsCNet 的许可材料。
+- 用 Slate 的严格 provider 实现 `449a14a` 在 TurboWasm 现有 `tests`
+  preset 中通过 Tedis 和 ORM 的 `pkg.json` 导入本地安装产物。Windows x64
+  完整构建、`slate test --label native` 的 248 项测试以及
+  `slate install --components runtime,dev` 均通过。日志位于
+  `build/turbowasm-package-deps-{build,tests,install}.log`。
+  其他平台和外部数据库服务测试尚待 CI 验证。

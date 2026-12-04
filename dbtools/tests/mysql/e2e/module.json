@@ -10,7 +10,7 @@
         "files": ["mysql_live_test.c"]
       },
       "private": {
-        "deps": ["turbodb_dbtool_core", "saltsbase_tinytest"]
+        "deps": ["turbodb_dbtool_core", "tinytest"]
       },
       "runtimeDeps": ["turbodb_driver_mysql"],
       "variants": [

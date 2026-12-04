@@ -11,7 +11,7 @@
         "files": ["dbtool_postgresql_test.c", "fake_libpq.c", "../../../orm/backends/postgresql/schema.c"]
       },
       "private": {
-        "deps": ["turbodb_schema_support", "saltsbase_tinytest", "postgresql"],
+        "deps": ["turbodb_schema_support", "tinytest", "postgresql"],
         "includeDirs": [
           "../../src",
           ".",

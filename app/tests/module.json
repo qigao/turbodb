@@ -11,7 +11,7 @@
         "files": ["connection_config_test.cpp", "../src/connection/connection_config.cpp"]
       },
       "private": {
-        "deps": ["saltsbase_ini", "saltsbase_tinytest"],
+        "deps": ["ini_parser", "tinytest"],
         "includeDirs": ["../src"],
         "defines": {
           "NOMINMAX": null,
@@ -116,8 +116,8 @@
           "orm_cpp",
           "openwtl",
           "turbodb_app_editor_deps",
-          "saltsbase_tinytest",
-          "saltsbase_ini",
+          "tinytest",
+          "ini_parser",
           "studio_resources",
           "turbodb_types",
           "cmeta_cflow"

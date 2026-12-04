@@ -10,7 +10,7 @@
         "files": ["orm_cpp_flow_test.cpp"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "cmeta_cflow", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "cmeta_cflow", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null,
@@ -32,7 +32,7 @@
         "files": ["orm_public_flow_test.c"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "cmeta_cflow", "saltsutils_databind", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "cmeta_cflow", "data_bind", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null,
@@ -54,7 +54,7 @@
         "files": ["orm_public_ownership_cpp_test.cpp"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null,
@@ -76,7 +76,7 @@
         "files": ["orm_public_ownership_test.c"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "cmeta_cflow", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "cmeta_cflow", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null,
@@ -102,9 +102,9 @@
           "orm_c_test_static",
           "sqlite",
           "cmeta_cflow",
-          "saltsbase_core",
-          "saltsbase_tinytest",
-          "cmeta_tinymock",
+          "salts",
+          "tinytest",
+          "tinymock",
           "turbodb_types"
         ],
         "includeDirs": ["../../../include/orm", "../../../src/abi", "../../../src/flow"],
@@ -132,9 +132,9 @@
         "deps": [
           "orm_c_test_static",
           "sqlite",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "includeDirs": ["../../../include/orm", "../../../src/flow", "../../../backends/sqlite"],

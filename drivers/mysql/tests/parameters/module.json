@@ -10,7 +10,7 @@
         "files": ["mysql_parameter_boundary_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest"]
+        "deps": ["turbodb_mysql", "tinytest"]
       },
       "variants": [
         {"when": {"os": "linux"}, "private": {"defines": {"_DEFAULT_SOURCE": "1"}}}

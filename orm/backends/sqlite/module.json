@@ -23,8 +23,8 @@
           "turbo_orm",
           "turbodb_schema_support",
           "sqlite",
-          "saltsbase_core",
-          "saltsbase_cserde",
+          "salts",
+          "cserde",
           "cmeta_cflow",
           "cmeta_cstl",
           "turbodb_types"

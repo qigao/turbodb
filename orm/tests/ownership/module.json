@@ -21,9 +21,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -68,9 +68,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -115,9 +115,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -144,9 +144,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -191,9 +191,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -238,9 +238,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -285,9 +285,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -332,9 +332,9 @@
       "private": {
         "deps": [
           "orm_owner_test_core",
-          "saltsutils_databind",
+          "data_bind",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "defines": {
@@ -397,14 +397,14 @@
         ]
       },
       "public": {
-        "deps": ["saltsbase_core", "cmeta_cflow", "turbodb_types"],
+        "deps": ["salts", "cmeta_cflow", "turbodb_types"],
         "includeDirs": ["../../include/orm"]
       },
       "private": {
         "deps": [
           "turbodb_types",
-          "saltsbase_cserde",
-          "saltsutils_databind",
+          "cserde",
+          "data_bind",
           "cmeta_plugin",
           "cmeta_cstl",
           "sqlite"
@@ -441,11 +441,11 @@
         "deps": [
           "orm_owner_test_core",
           "postgresql",
-          "saltsbase_cserde",
-          "saltsutils_databind",
-          "saltscnet_cnet",
+          "cserde",
+          "data_bind",
+          "cnet",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "includeDirs": ["../../backends/postgresql", "../../src/abi", "../../src/flow"],

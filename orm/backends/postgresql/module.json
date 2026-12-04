@@ -25,9 +25,9 @@
           "turbo_orm",
           "turbodb_schema_support",
           "postgresql",
-          "saltsbase_core",
-          "saltscnet_cnet",
-          "saltsbase_cserde",
+          "salts",
+          "cnet",
+          "cserde",
           "cmeta_cflow",
           "cmeta_cstl",
           "turbodb_types"

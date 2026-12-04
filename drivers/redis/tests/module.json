@@ -11,7 +11,7 @@
         "files": ["protocol_benchmark.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"]
+        "deps": ["tedis", "tinytest", "cmeta_cflow"]
       },
       "test": {
         "name": "redis_protocol_benchmark",
@@ -29,7 +29,7 @@
         "files": ["test_redis_cflow.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."],
         "defines": {
           "REDIS_BUILD": null
@@ -61,7 +61,7 @@
         "files": ["test_redis_cluster.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."]
       },
       "test": {
@@ -80,7 +80,7 @@
         "files": ["test_redis_io.c", "../redis_io.c"]
       },
       "private": {
-        "deps": ["cmeta_cflow", "saltsbase_core", "saltsbase_tinytest"],
+        "deps": ["cmeta_cflow", "salts", "tinytest"],
         "includeDirs": [".."],
         "defines": {
           "REDIS_BUILD": null
@@ -102,7 +102,7 @@
         "files": ["test_redis_lua_apply.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."]
       },
       "variants": [
@@ -131,7 +131,7 @@
         "files": ["test_redis_lua_apply_batch.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."]
       },
       "variants": [
@@ -160,7 +160,7 @@
         "files": ["test_redis_pool.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."]
       },
       "variants": [
@@ -191,7 +191,7 @@
         "files": ["test_redis_resp_buffer.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."]
       },
       "test": {
@@ -210,7 +210,7 @@
         "files": ["test_redis_sentinel.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."]
       },
       "test": {
@@ -229,7 +229,7 @@
         "files": ["test_redis_socket.c", "../redis_socket.c"]
       },
       "private": {
-        "deps": ["saltsbase_core", "saltsbase_tinytest"],
+        "deps": ["salts", "tinytest"],
         "includeDirs": [".."]
       },
       "variants": [
@@ -259,7 +259,7 @@
         "files": ["test_redis_stream_group.c"]
       },
       "private": {
-        "deps": ["tedis", "saltsbase_tinytest", "cmeta_cflow"],
+        "deps": ["tedis", "tinytest", "cmeta_cflow"],
         "includeDirs": [".."]
       },
       "variants": [

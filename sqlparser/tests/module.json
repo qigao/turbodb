@@ -10,7 +10,7 @@
         "files": ["benchmark.c"]
       },
       "private": {
-        "deps": ["sqlparser", "saltsbase_tinytest"]
+        "deps": ["sqlparser", "tinytest"]
       },
       "test": {
         "name": "sqlparser_benchmark",
@@ -28,7 +28,7 @@
         "files": ["corpus_test.c"]
       },
       "private": {
-        "deps": ["sqlparser", "saltsbase_core", "saltsbase_tinytest"],
+        "deps": ["sqlparser", "salts", "tinytest"],
         "includeDirs": ["$builddir/sqlparser/tests"]
       },
       "test": {
@@ -57,7 +57,7 @@
         "files": ["dialect_test.c"]
       },
       "private": {
-        "deps": ["sqlparser", "sqlite", "saltsbase_tinytest"]
+        "deps": ["sqlparser", "sqlite", "tinytest"]
       },
       "test": {
         "name": "sqlparser_dialect_test",
@@ -74,7 +74,7 @@
         "files": ["failure_test.c"]
       },
       "private": {
-        "deps": ["sqlparser", "cmeta_cstl", "saltsbase_core", "saltsbase_tinytest"],
+        "deps": ["sqlparser", "cmeta_cstl", "salts", "tinytest"],
         "includeDirs": ["../src", "$builddir/sqlparser"]
       },
       "test": {
@@ -92,7 +92,7 @@
         "files": ["mysql_corpus_test.c"]
       },
       "private": {
-        "deps": ["sqlparser", "saltsbase_core", "saltsbase_tinytest"],
+        "deps": ["sqlparser", "salts", "tinytest"],
         "includeDirs": ["$builddir/sqlparser/tests"]
       },
       "test": {
@@ -124,7 +124,7 @@
         "files": ["sqlite_extension_test.c"]
       },
       "private": {
-        "deps": ["sqlparser", "sqlite", "saltsbase_tinytest"]
+        "deps": ["sqlparser", "sqlite", "tinytest"]
       },
       "test": {
         "name": "sqlparser_sqlite_extension_test",
@@ -141,7 +141,7 @@
         "files": ["parser_test.c"]
       },
       "private": {
-        "deps": ["sqlparser", "saltsbase_tinytest"]
+        "deps": ["sqlparser", "tinytest"]
       },
       "test": {
         "name": "sqlparser_test",

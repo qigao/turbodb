@@ -10,7 +10,7 @@
         "files": ["postgresql_live_test.c"]
       },
       "private": {
-        "deps": ["turbodb_dbtool_core", "postgresql", "saltsbase_tinytest"]
+        "deps": ["turbodb_dbtool_core", "postgresql", "tinytest"]
       },
       "runtimeDeps": ["turbodb_driver_postgresql"],
       "variants": [

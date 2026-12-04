@@ -1,22 +1,201 @@
 {
   "targets": {
-    "saltsbase_headers": {
+    "salts": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/salts/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/salts/pkg.json"}}
+      ]
+    },
+    "tinytest": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/tinytest/pkg.json"},
+      "testOnly": true,
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/tinytest/pkg.json"}}
+      ]
+    },
+    "native_io": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/native_io/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/native_io/pkg.json"}}
+      ]
+    },
+    "json_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/json_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/json_parser/pkg.json"}}
+      ]
+    },
+    "query_vm": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/query_vm/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/query_vm/pkg.json"}}
+      ]
+    },
+    "cserde": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/cserde/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/cserde/pkg.json"}}
+      ]
+    },
+    "asn1": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/asn1/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/asn1/pkg.json"}}
+      ]
+    },
+    "simd": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/simd/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/simd/pkg.json"}}
+      ]
+    },
+    "salts_parser_regex": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/salts_parser_regex/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/salts_parser_regex/pkg.json"}}
+      ]
+    },
+    "cmd_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/cmd_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/cmd_parser/pkg.json"}}
+      ]
+    },
+    "ini_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/ini_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/ini_parser/pkg.json"}}
+      ]
+    },
+    "dotenv_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/dotenv_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/dotenv_parser/pkg.json"}}
+      ]
+    },
+    "uri_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/uri_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/uri_parser/pkg.json"}}
+      ]
+    },
+    "csv_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/csv_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/csv_parser/pkg.json"}}
+      ]
+    },
+    "cyaml": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/cyaml/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/cyaml/pkg.json"}}
+      ]
+    },
+    "cyaml_json_adapter": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/cyaml_json_adapter/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/cyaml_json_adapter/pkg.json"}}
+      ]
+    },
+    "json_cserde_adapter": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/json_cserde_adapter/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/json_cserde_adapter/pkg.json"}}
+      ]
+    },
+    "xml_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/xml_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/xml_parser/pkg.json"}}
+      ]
+    },
+    "datetime_parser": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/datetime_parser/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/datetime_parser/pkg.json"}}
+      ]
+    },
+    "unicode": {
+      "provider": {"path": "${envPath:SALTS_BASE_ROOT}/share/slate/unicode/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/slate/unicode/pkg.json"}}
+      ]
+    },
+    "cmeta_cmeta": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/cmeta_cmeta/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/cmeta_cmeta/pkg.json"}}
+      ]
+    },
+    "cmeta_cstl": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/cmeta_cstl/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/cmeta_cstl/pkg.json"}}
+      ]
+    },
+    "cmeta_cflow": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/cmeta_cflow/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/cmeta_cflow/pkg.json"}}
+      ]
+    },
+    "cmeta_plugin": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/cmeta_plugin/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/cmeta_plugin/pkg.json"}}
+      ]
+    },
+    "cmeta_plugin_abi": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/cmeta_plugin_abi/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/cmeta_plugin_abi/pkg.json"}}
+      ]
+    },
+    "cmeta_provider": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/cmeta_provider/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/cmeta_provider/pkg.json"}}
+      ]
+    },
+    "cmeta_ace": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/cmeta_ace/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/cmeta_ace/pkg.json"}}
+      ]
+    },
+    "tinymock": {
+      "provider": {"path": "${envPath:CMETA_ROOT}/share/slate/tinymock/pkg.json"},
+      "testOnly": true,
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_CMETA_ROOT}/share/slate/tinymock/pkg.json"}}
+      ]
+    },
+    "data_bind": {
+      "provider": {"path": "${envPath:SALTS_UTILS_ROOT}/share/slate/data_bind/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/share/slate/data_bind/pkg.json"}}
+      ]
+    },
+    "cnet": {
+      "provider": {"path": "${envPath:SALTS_CNET_ROOT}/share/slate/cnet/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/share/slate/cnet/pkg.json"}}
+      ]
+    },
+    "salts_crypto": {
+      "provider": {"path": "${envPath:SALTS_CNET_ROOT}/share/slate/salts_crypto/pkg.json"},
+      "variants": [
+        {"when": {"driver": "msvc"}, "provider": {"path": "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/share/slate/salts_crypto/pkg.json"}}
+      ]
+    },
+    "sqlite": {"provider": {"root": "$vcpkg", "port": "sqlite3"}, "variants": [{"when": {"os": ["linux", "android", "macos"]}, "provider": {"root": "$vcpkg", "port": "sqlite3", "static": true}}]},
+    "postgresql": {"provider": {"root": "$vcpkg", "port": "libpq"}, "variants": [{"when": {"os": ["linux", "android", "macos"]}, "provider": {"root": "$vcpkg", "port": "libpq", "static": true}}]},
+    "turbodb_sdk_versions": {
       "kind": "header_only",
       "variants": [
         {
           "when": {
             "driver": "msvc"
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/include", "to": "include/saltsbase"}
-            ],
-            "assets": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/licenses", "to": "share/licenses/saltsbase"}
-            ]
           },
           "preTasks": [
             {
@@ -26,29 +205,77 @@
                 "$root/slates/check_sdk_version.py",
                 "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/sdk-restore-receipt.json"
               ],
-              "outputs": ["$builddir/sdk-inputs/SaltsBase.version"],
+              "outputs": [
+                "$builddir/sdk-inputs/SaltsBase.version"
+              ],
               "args": [
                 "$root/slates/check_sdk_version.py",
                 "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_BASE_VERSION}",
                 "$builddir/sdk-inputs/SaltsBase.version"
               ]
+            },
+            {
+              "name": "verify_cmeta",
+              "tool": "python",
+              "inputs": [
+                "$root/slates/check_sdk_version.py",
+                "${envPath:TURBODB_MSVC_CMETA_ROOT}/sdk-restore-receipt.json"
+              ],
+              "outputs": [
+                "$builddir/sdk-inputs/CMeta.version"
+              ],
+              "args": [
+                "$root/slates/check_sdk_version.py",
+                "${envPath:TURBODB_MSVC_CMETA_ROOT}/sdk-restore-receipt.json",
+                "${env:CMETA_VERSION}",
+                "$builddir/sdk-inputs/CMeta.version"
+              ]
+            },
+            {
+              "name": "verify_saltsutils",
+              "tool": "python",
+              "inputs": [
+                "$root/slates/check_sdk_version.py",
+                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/sdk-restore-receipt.json"
+              ],
+              "outputs": [
+                "$builddir/sdk-inputs/SaltsUtils.version"
+              ],
+              "args": [
+                "$root/slates/check_sdk_version.py",
+                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/sdk-restore-receipt.json",
+                "${env:SALTS_UTILS_VERSION}",
+                "$builddir/sdk-inputs/SaltsUtils.version"
+              ]
+            },
+            {
+              "name": "verify_saltscnet",
+              "tool": "python",
+              "inputs": [
+                "$root/slates/check_sdk_version.py",
+                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/sdk-restore-receipt.json"
+              ],
+              "outputs": [
+                "$builddir/sdk-inputs/SaltsCNet.version"
+              ],
+              "args": [
+                "$root/slates/check_sdk_version.py",
+                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/sdk-restore-receipt.json",
+                "${env:SALTS_CNET_VERSION}",
+                "$builddir/sdk-inputs/SaltsCNet.version",
+                "--minimum",
+                "0.1.14"
+              ]
             }
           ]
         },
         {
           "when": {
-            "driver": ["gcc", "clang", "llvm-mingw"]
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:SALTS_BASE_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/include", "to": "include/saltsbase"}
-            ],
-            "assets": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/share/licenses", "to": "share/licenses/saltsbase"}
+            "driver": [
+              "gcc",
+              "clang",
+              "llvm-mingw"
             ]
           },
           "preTasks": [
@@ -59,126 +286,33 @@
                 "$root/slates/check_sdk_version.py",
                 "${envPath:SALTS_BASE_ROOT}/sdk-restore-receipt.json"
               ],
-              "outputs": ["$builddir/sdk-inputs/SaltsBase.version"],
+              "outputs": [
+                "$builddir/sdk-inputs/SaltsBase.version"
+              ],
               "args": [
                 "$root/slates/check_sdk_version.py",
                 "${envPath:SALTS_BASE_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_BASE_VERSION}",
                 "$builddir/sdk-inputs/SaltsBase.version"
               ]
-            }
-          ]
-        }
-      ]
-    },
-    "cmeta_headers": {
-      "kind": "header_only",
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:TURBODB_MSVC_CMETA_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_CMETA_ROOT}/include", "to": "include/cmeta"}
-            ]
-          },
-          "preTasks": [
+            },
             {
               "name": "verify_cmeta",
               "tool": "python",
               "inputs": [
                 "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_CMETA_ROOT}/sdk-restore-receipt.json"
+                "${envPath:CMETA_ROOT}/sdk-restore-receipt.json"
               ],
-              "outputs": ["$builddir/sdk-inputs/CMeta.version"],
-              "args": [
-                "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_CMETA_ROOT}/sdk-restore-receipt.json",
-                "${env:CMETA_VERSION}",
+              "outputs": [
                 "$builddir/sdk-inputs/CMeta.version"
-              ]
-            }
-          ]
-        },
-        {
-          "when": {
-            "driver": ["gcc", "clang", "llvm-mingw"]
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:CMETA_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:CMETA_ROOT}/include", "to": "include/cmeta"}
-            ]
-          },
-          "preTasks": [
-            {
-              "name": "verify_cmeta",
-              "tool": "python",
-              "inputs": ["$root/slates/check_sdk_version.py", "${envPath:CMETA_ROOT}/sdk-restore-receipt.json"],
-              "outputs": ["$builddir/sdk-inputs/CMeta.version"],
+              ],
               "args": [
                 "$root/slates/check_sdk_version.py",
                 "${envPath:CMETA_ROOT}/sdk-restore-receipt.json",
                 "${env:CMETA_VERSION}",
                 "$builddir/sdk-inputs/CMeta.version"
               ]
-            }
-          ]
-        }
-      ]
-    },
-    "saltsutils_headers": {
-      "kind": "header_only",
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/include", "to": "include/saltsutils"}
-            ]
-          },
-          "preTasks": [
-            {
-              "name": "verify_saltsutils",
-              "tool": "python",
-              "inputs": [
-                "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/sdk-restore-receipt.json"
-              ],
-              "outputs": ["$builddir/sdk-inputs/SaltsUtils.version"],
-              "args": [
-                "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/sdk-restore-receipt.json",
-                "${env:SALTS_UTILS_VERSION}",
-                "$builddir/sdk-inputs/SaltsUtils.version"
-              ]
-            }
-          ]
-        },
-        {
-          "when": {
-            "driver": ["gcc", "clang", "llvm-mingw"]
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:SALTS_UTILS_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_UTILS_ROOT}/include", "to": "include/saltsutils"}
-            ]
-          },
-          "preTasks": [
+            },
             {
               "name": "verify_saltsutils",
               "tool": "python",
@@ -186,71 +320,16 @@
                 "$root/slates/check_sdk_version.py",
                 "${envPath:SALTS_UTILS_ROOT}/sdk-restore-receipt.json"
               ],
-              "outputs": ["$builddir/sdk-inputs/SaltsUtils.version"],
+              "outputs": [
+                "$builddir/sdk-inputs/SaltsUtils.version"
+              ],
               "args": [
                 "$root/slates/check_sdk_version.py",
                 "${envPath:SALTS_UTILS_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_UTILS_VERSION}",
                 "$builddir/sdk-inputs/SaltsUtils.version"
               ]
-            }
-          ]
-        }
-      ]
-    },
-    "saltscnet_headers": {
-      "kind": "header_only",
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/include", "to": "include/saltscnet"}
-            ],
-            "assets": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/share/licenses", "to": "share/licenses/saltscnet"}
-            ]
-          },
-          "preTasks": [
-            {
-              "name": "verify_saltscnet",
-              "tool": "python",
-              "inputs": [
-                "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/sdk-restore-receipt.json"
-              ],
-              "outputs": ["$builddir/sdk-inputs/SaltsCNet.version"],
-              "args": [
-                "$root/slates/check_sdk_version.py",
-                "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/sdk-restore-receipt.json",
-                "${env:SALTS_CNET_VERSION}",
-                "$builddir/sdk-inputs/SaltsCNet.version",
-                "--minimum", "0.1.14"
-              ]
-            }
-          ]
-        },
-        {
-          "when": {
-            "driver": ["gcc", "clang", "llvm-mingw"]
-          },
-          "public": {
-            "requiredIncludeDirs": ["${envPath:SALTS_CNET_ROOT}/include"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/include", "to": "include/saltscnet"}
-            ],
-            "assets": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/share/licenses", "to": "share/licenses/saltscnet"}
-            ]
-          },
-          "preTasks": [
+            },
             {
               "name": "verify_saltscnet",
               "tool": "python",
@@ -258,964 +337,19 @@
                 "$root/slates/check_sdk_version.py",
                 "${envPath:SALTS_CNET_ROOT}/sdk-restore-receipt.json"
               ],
-              "outputs": ["$builddir/sdk-inputs/SaltsCNet.version"],
+              "outputs": [
+                "$builddir/sdk-inputs/SaltsCNet.version"
+              ],
               "args": [
                 "$root/slates/check_sdk_version.py",
                 "${envPath:SALTS_CNET_ROOT}/sdk-restore-receipt.json",
                 "${env:SALTS_CNET_VERSION}",
                 "$builddir/sdk-inputs/SaltsCNet.version",
-                "--minimum", "0.1.14"
+                "--minimum",
+                "0.1.14"
               ]
             }
           ]
-        }
-      ]
-    },
-    "saltsbase_core": {
-      "kind": "prebuilt",
-      "public": {
-        "defines": {
-          "HAS_ZSTD": "1"
-        },
-        "deps": ["saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows",
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a"]
-          },
-          "runtimeBins": ["${envPath:SALTS_BASE_ROOT}/bin/libsalts.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dll.a", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "windows",
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts.lib"]
-          },
-          "runtimeBins": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/bin/libsalts.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": ["linux", "android"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"]
-          },
-          "runtimeBins": ["${envPath:SALTS_BASE_ROOT}/lib/libsalts.so"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.so", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "macos"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"]
-          },
-          "runtimeBins": ["${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts.dylib", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_tinytest": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/tinytest.lib"]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libtinytest.a"]
-          }
-        }
-      ],
-      "testOnly": true
-    },
-    "saltsbase_native_io": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/native_io.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/native_io.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libnative_io.a", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "windows"
-          },
-          "public": {
-            "libs": ["ws2_32"]
-          }
-        }
-      ]
-    },
-    "saltsbase_json": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_query", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/json_parser.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/json_parser.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libjson_parser.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libjson_parser.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_query": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/query_vm.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/query_vm.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libquery_vm.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libquery_vm.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_cserde": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cserde.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cserde.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "gcc", "clang"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libcserde.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libcserde.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_asn1": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_simd", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/asn1.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/asn1.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "gcc", "clang"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libasn1.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libasn1.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_simd": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/simd.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/simd.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "gcc", "clang"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libsimd.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libsimd.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "cmeta_cmeta": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "cmeta_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_cmeta.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_cmeta.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:CMETA_ROOT}/lib/libcmeta_cmeta.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:CMETA_ROOT}/lib/libcmeta_cmeta.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "cmeta_cstl": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["cmeta_cmeta", "cmeta_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_cstl.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_cstl.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:CMETA_ROOT}/lib/libcmeta_cstl.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:CMETA_ROOT}/lib/libcmeta_cstl.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "cmeta_cflow": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["cmeta_cmeta", "saltsbase_native_io", "saltsbase_core", "cmeta_headers"],
-        "defines": {
-          "CFLOW_MACHINE_MAX_STATES": "65536",
-          "CFLOW_MACHINE_MAX_EVENTS": "65536",
-          "CFLOW_MACHINE_MAX_GUARDS": "65536",
-          "CFLOW_MACHINE_MAX_ACTIONS": "65536",
-          "CFLOW_MACHINE_MAX_TRANSITIONS": "1048576",
-          "CFLOW_STATECHART_MAX_ACTION_REFS": "1048576",
-          "CFLOW_STATECHART_MAX_INSTANCE_BYTES": "67108864"
-        }
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_cflow.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_cflow.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:CMETA_ROOT}/lib/libcmeta_cflow.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:CMETA_ROOT}/lib/libcmeta_cflow.a", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "windows"
-          },
-          "public": {
-            "libs": ["ws2_32"]
-          }
-        }
-      ]
-    },
-    "cmeta_plugin": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["cmeta_cmeta", "saltsbase_core", "cmeta_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_plugin.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/cmeta_plugin.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "clang", "gcc"]
-          },
-          "public": {
-            "libs": ["${envPath:CMETA_ROOT}/lib/libcmeta_plugin.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:CMETA_ROOT}/lib/libcmeta_plugin.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_parser_regex": {
-      "kind": "prebuilt",
-      "variants": [
-        {
-          "when": {
-            "driver": "llvm-mingw",
-            "os": "windows"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dll.a"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTS_BASE_ROOT}/bin/libsalts_parser_regex.dll",
-            "${envPath:SALTS_BASE_ROOT}/bin/libpcre2-8.dll"
-          ],
-          "install": {
-            "headers": [
-              {
-                "from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dll.a",
-                "to": "lib"
-              }
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": "msvc",
-            "os": "windows"
-          },
-          "public": {
-            "libs": [
-              "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts_parser_regex.lib"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/bin/libsalts_parser_regex.dll",
-            "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/bin/pcre2-8.dll"
-          ],
-          "install": {
-            "headers": [
-              {
-                "from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/salts_parser_regex.lib",
-                "to": "lib"
-              }
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": [
-              "linux",
-              "android"
-            ]
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.so"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.so"
-          ],
-          "install": {
-            "headers": [{"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.so", "to": "lib"}]
-          }
-        },
-        {
-          "when": {
-            "os": "macos"
-          },
-          "public": {
-            "libs": [
-              "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dylib"
-            ]
-          },
-          "runtimeBins": [
-            "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dylib"
-          ],
-          "install": {
-            "headers": [{"from": "${envPath:SALTS_BASE_ROOT}/lib/libsalts_parser_regex.dylib", "to": "lib"}]
-          }
-        }
-      ]
-    },
-    "saltsutils_databind": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_parser_regex", "cmeta_cmeta", "cmeta_cstl", "saltsbase_cserde", "cmeta_cflow", "saltsutils_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows",
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.dll.a"]
-          },
-          "runtimeBins": ["${envPath:SALTS_UTILS_ROOT}/bin/libdata_bind.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.dll.a", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "windows",
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/lib/data_bind.lib"]
-          },
-          "runtimeBins": ["${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/data_bind.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/lib/data_bind.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": ["linux", "android"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.so"]
-          },
-          "runtimeBins": ["${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.so"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.so", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "macos"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.dylib"]
-          },
-          "runtimeBins": ["${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.dylib"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.dylib", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltscnet_crypto": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_asn1", "saltscnet_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "os": "windows",
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.dll.a"]
-          },
-          "runtimeBins": ["${envPath:SALTS_CNET_ROOT}/bin/salts_crypto.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.dll.a", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "windows",
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/lib/salts_crypto.lib"]
-          },
-          "runtimeBins": ["${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/bin/salts_crypto.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/lib/salts_crypto.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": ["linux", "android"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.so"]
-          },
-          "runtimeBins": ["${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.so"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.so", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "macos"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.dylib"]
-          },
-          "runtimeBins": ["${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.dylib"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/lib/libsalts_crypto.dylib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "windows"
-          },
-          "public": {
-            "libs": ["bcrypt", "ws2_32", "crypt32"]
-          }
-        },
-        {
-          "when": {
-            "os": "linux"
-          },
-          "public": {
-            "linkFlags": ["-pthread"]
-          }
-        }
-      ]
-    },
-    "saltscnet_cnet": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_native_io", "saltscnet_headers"]
-      },
-      "runtimeDeps": ["saltscnet_crypto"],
-      "variants": [
-        {
-          "when": {
-            "os": "windows",
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_CNET_ROOT}/lib/libcnet.dll.a"]
-          },
-          "runtimeBins": ["${envPath:SALTS_CNET_ROOT}/bin/cnet.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/lib/libcnet.dll.a", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "windows",
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/lib/cnet.lib"]
-          },
-          "runtimeBins": ["${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/bin/cnet.dll"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/lib/cnet.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": ["linux", "android"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_CNET_ROOT}/lib/libcnet.so"]
-          },
-          "runtimeBins": ["${envPath:SALTS_CNET_ROOT}/lib/libcnet.so"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/lib/libcnet.so", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "os": "macos"
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_CNET_ROOT}/lib/libcnet.dylib"]
-          },
-          "runtimeBins": ["${envPath:SALTS_CNET_ROOT}/lib/libcnet.dylib"],
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_CNET_ROOT}/lib/libcnet.dylib", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_cmd": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_dotenv", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cmd_parser.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/cmd_parser.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "gcc", "clang"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libcmd_parser.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libcmd_parser.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "saltsbase_ini": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/ini_parser.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/ini_parser.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "gcc", "clang"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libini_parser.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libini_parser.a", "to": "lib"}
-            ]
-          }
-        }
-      ]
-    },
-    "cmeta_tinymock": {
-      "kind": "prebuilt",
-      "testOnly": true,
-      "public": {
-        "deps": ["cmeta_cmeta", "saltsbase_tinytest", "cmeta_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_CMETA_ROOT}/lib/tinymock.lib"]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "gcc", "clang"]
-          },
-          "public": {
-            "libs": ["${envPath:CMETA_ROOT}/lib/libtinymock.a"]
-          }
-        }
-      ]
-    },
-    "cmeta_plugin_abi": {
-      "kind": "header_only",
-      "public": {
-        "deps": ["cmeta_headers"]
-      }
-    },
-    "sqlite": {
-      "kind": "external",
-      "package": {
-        "provider": "vcpkg",
-        "name": "sqlite3"
-      },
-      "variants": [
-        {
-          "when": {
-            "os": ["linux", "android", "macos"]
-          },
-          "package": {
-            "provider": "vcpkg",
-            "name": "sqlite3",
-            "static": true
-          }
-        }
-      ]
-    },
-    "postgresql": {
-      "kind": "prebuilt",
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "requiredIncludeDirs": ["$vcpkg/include"],
-            "libs": ["$vcpkg/lib/libpq.lib"]
-          },
-          "runtimeBins": ["$vcpkg/bin/libpq.dll"]
-        },
-        {
-          "when": {
-            "driver": "llvm-mingw"
-          },
-          "public": {
-            "requiredIncludeDirs": ["$vcpkg/include"],
-            "libs": ["$vcpkgConfig/lib/libpq.dll.a"]
-          },
-          "runtimeBins": ["$vcpkgConfig/bin/libpq.dll"]
-        },
-        {
-          "when": {
-            "os": ["linux", "macos", "android"]
-          },
-          "package": {
-            "provider": "vcpkg",
-            "name": "libpq",
-            "pc": "libpq",
-            "static": true
-          }
-        }
-      ]
-    },
-    "saltsbase_dotenv": {
-      "kind": "prebuilt",
-      "public": {
-        "deps": ["saltsbase_core", "saltsbase_headers"]
-      },
-      "variants": [
-        {
-          "when": {
-            "driver": "msvc"
-          },
-          "public": {
-            "libs": ["${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/dotenv_parser.lib"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/lib/dotenv_parser.lib", "to": "lib"}
-            ]
-          }
-        },
-        {
-          "when": {
-            "driver": ["llvm-mingw", "gcc", "clang"]
-          },
-          "public": {
-            "libs": ["${envPath:SALTS_BASE_ROOT}/lib/libdotenv_parser.a"]
-          },
-          "install": {
-            "headers": [
-              {"from": "${envPath:SALTS_BASE_ROOT}/lib/libdotenv_parser.a", "to": "lib"}
-            ]
-          }
         }
       ]
     }

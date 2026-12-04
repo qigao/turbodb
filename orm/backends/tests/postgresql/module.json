@@ -10,7 +10,7 @@
         "files": ["orm_postgresql_plugin_test.c"]
       },
       "private": {
-        "deps": ["turbo_orm", "saltsbase_tinytest", "turbodb_types", "cmeta_cflow"],
+        "deps": ["turbo_orm", "tinytest", "turbodb_types", "cmeta_cflow"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null

@@ -30,13 +30,13 @@
         ]
       },
       "public": {
-        "deps": ["turbodb_types", "saltsbase_core", "cmeta_cflow"],
+        "deps": ["turbodb_types", "salts", "cmeta_cflow"],
         "includeDirs": ["../../include/orm"]
       },
       "private": {
         "deps": [
-          "saltsbase_cserde",
-          "saltsutils_databind",
+          "cserde",
+          "data_bind",
           "cmeta_plugin",
           "cmeta_cstl",
           "sqlite",

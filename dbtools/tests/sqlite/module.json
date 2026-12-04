@@ -10,7 +10,7 @@
         "files": ["dbtool_sqlite_test.c", "../../../orm/backends/sqlite/schema.c"]
       },
       "private": {
-        "deps": ["turbodb_schema_support", "sqlite", "saltsbase_tinytest"],
+        "deps": ["turbodb_schema_support", "sqlite", "tinytest"],
         "includeDirs": ["../../src"]
       },
       "variants": [

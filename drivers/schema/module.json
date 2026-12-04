@@ -16,6 +16,7 @@
         "deps": ["cmeta_plugin_abi"]
       },
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "dbtool_error.h",

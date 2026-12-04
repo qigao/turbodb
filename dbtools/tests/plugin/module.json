@@ -10,7 +10,7 @@
         "files": ["dbtool_orm_plugins_test.c"]
       },
       "private": {
-        "deps": ["turbodb_dbtool_core", "saltsbase_tinytest"]
+        "deps": ["turbodb_dbtool_core", "tinytest"]
       },
       "runtimeDeps": ["turbodb_driver_sqlite", "turbodb_driver_postgresql", "turbodb_driver_mysql"],
       "variants": [
@@ -66,7 +66,7 @@
         "files": ["dbtool_plugin_test.c"]
       },
       "private": {
-        "deps": ["turbodb_dbtool_core", "saltsbase_tinytest"]
+        "deps": ["turbodb_dbtool_core", "tinytest"]
       },
       "runtimeDeps": [
         "dbtool_schema_fixture",

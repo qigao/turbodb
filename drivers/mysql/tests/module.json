@@ -11,7 +11,7 @@
         "files": ["parameters/parameter_benchmark.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest"]
+        "deps": ["turbodb_mysql", "tinytest"]
       },
       "test": {
         "name": "mysql_parameter_benchmark",

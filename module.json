@@ -4,8 +4,9 @@
       "kind": "header_only",
       "public": {
         "includeDirs": ["$builddir/include"],
-        "deps": ["saltsbase_core"]
+        "deps": ["salts"]
       },
+      "private": {"deps": ["turbodb_sdk_versions"]},
       "preTasks": [
         {
           "name": "shared_types",
@@ -14,7 +15,28 @@
           "outputs": ["$builddir/include/turbodb/types.h"]
         }
       ],
+      "variants": [
+        {
+          "when": {"driver": "msvc"},
+          "install": {
+            "assets": [
+              {"from": "${envPath:TURBODB_MSVC_SALTS_BASE_ROOT}/share/licenses", "to": "share/licenses/saltsbase"},
+              {"from": "${envPath:TURBODB_MSVC_SALTS_CNET_ROOT}/share/licenses", "to": "share/licenses/saltscnet"}
+            ]
+          }
+        },
+        {
+          "when": {"driver": ["gcc", "clang", "llvm-mingw"]},
+          "install": {
+            "assets": [
+              {"from": "${envPath:SALTS_BASE_ROOT}/share/licenses", "to": "share/licenses/saltsbase"},
+              {"from": "${envPath:SALTS_CNET_ROOT}/share/licenses", "to": "share/licenses/saltscnet"}
+            ]
+          }
+        }
+      ],
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "$builddir/include",

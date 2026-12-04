@@ -38,11 +38,11 @@
         "files": ["src/dbtool_cli.c", "src/dbtool_file.c", "src/dbtool_plugin.c"]
       },
       "public": {
-        "deps": ["turbodb_schema_support", "saltsbase_core", "cmeta_plugin"],
+        "deps": ["turbodb_schema_support", "salts", "cmeta_plugin"],
         "includeDirs": ["src"]
       },
       "private": {
-        "deps": ["saltsbase_cmd"]
+        "deps": ["cmd_parser"]
       },
       "variants": [
         {

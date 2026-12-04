@@ -10,7 +10,7 @@
         "files": ["sql_validation_parity_test.c"]
       },
       "private": {
-        "deps": ["turbo_orm", "saltsutils_databind", "saltsbase_tinytest", "turbodb_types", "cmeta_cflow"],
+        "deps": ["turbo_orm", "data_bind", "tinytest", "turbodb_types", "cmeta_cflow"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null

@@ -10,7 +10,7 @@
         "files": ["orm_mysql_binary_row_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql/wire"]
       },
       "variants": [
@@ -46,7 +46,7 @@
         "files": ["orm_mysql_cursor_row_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "saltsbase_cserde", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "cserde", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql", "../../../../drivers/mysql/wire"]
       },
       "variants": [
@@ -84,10 +84,10 @@
       "private": {
         "deps": [
           "turbodb_mysql",
-          "saltsbase_core",
+          "salts",
           "cmeta_cflow",
-          "saltsbase_cserde",
-          "saltsbase_tinytest",
+          "cserde",
+          "tinytest",
           "turbodb_types"
         ],
         "includeDirs": [
@@ -131,7 +131,7 @@
         "files": ["orm_mysql_dialect_test.c", "../../../src/sql/orm_mysql_render.c"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "tinytest", "turbodb_types"],
         "includeDirs": [
           "../../../include/orm",
           "../../../src/abi",
@@ -178,7 +178,7 @@
         "files": ["orm_mysql_handshake_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql/wire", "../../../../drivers/mysql/auth"]
       },
       "variants": [
@@ -214,7 +214,7 @@
         "files": ["orm_mysql_parameters_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql", "../../../../drivers/mysql/wire"]
       },
       "variants": [
@@ -250,7 +250,7 @@
         "files": ["orm_mysql_plugin_test.c"]
       },
       "private": {
-        "deps": ["turbo_orm", "saltsbase_tinytest", "turbodb_types", "cmeta_cflow"],
+        "deps": ["turbo_orm", "tinytest", "turbodb_types", "cmeta_cflow"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null
@@ -297,7 +297,7 @@
         "files": ["orm_mysql_query_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql/wire"]
       },
       "variants": [
@@ -333,7 +333,7 @@
         "files": ["orm_mysql_row_reader_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "saltsbase_cserde", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "cserde", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql", "../../../../drivers/mysql/wire"]
       },
       "variants": [
@@ -369,7 +369,7 @@
         "files": ["orm_mysql_savepoint_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql", "../../../../drivers/mysql/wire"]
       },
       "variants": [
@@ -405,7 +405,7 @@
         "files": ["orm_mysql_statement_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql/wire"]
       },
       "variants": [
@@ -441,7 +441,7 @@
         "files": ["orm_mysql_wire_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["turbodb_mysql", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../../drivers/mysql/wire"]
       },
       "variants": [

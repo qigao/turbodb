@@ -21,13 +21,14 @@
         ]
       },
       "public": {
-        "deps": ["saltsbase_core", "saltsbase_cserde"],
+        "deps": ["salts", "cserde"],
         "includeDirs": ["."]
       },
       "private": {
-        "deps": ["saltscnet_cnet", "saltscnet_crypto", "saltsbase_simd"]
+        "deps": ["turbodb_sdk_versions", "cnet", "salts_crypto", "simd"]
       },
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "turbodb_mysql.h",

@@ -32,7 +32,7 @@ permissions:
   packages: read
 
 env:
-  SLATE_VERSION: '0.1.21'
+  SLATE_VERSION: '0.1.26'
   GH_TOKEN: ${{ github.token }}
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
@@ -361,8 +361,25 @@ jobs:
           $version = (Get-Content slate.json -Raw | ConvertFrom-Json).version
           if ((Get-Content vcpkg.json -Raw | ConvertFrom-Json).'version-semver' -cne $version) { throw 'TurboDB version mismatch' }
           foreach ($name in 'turbodb_types','turbodb_schema_abi','sqlparser','tedis','turbodb_mysql','turbo_orm','orm_cpp') {
-            $pkg = Get-Content "$prefix/share/slate/$name/pkg.json" -Raw | ConvertFrom-Json
+            $pkg = Get-Content "$prefix/share/slate/$name/pkg.json" -Raw | ConvertFrom-Json -AsHashtable
             if ($pkg.name -cne $name -or $pkg.version -cne $version) { throw "Invalid installed SDK metadata for $name" }
+            if ($name -in 'tedis','turbo_orm') {
+              if ($pkg.linkage -cne 'shared' -or
+                  'salts' -cnotin $pkg.public.deps -or 'cmeta_cflow' -cnotin $pkg.public.deps -or
+                  $pkg.dependencyVersions.salts -cne $env:SALTS_BASE_VERSION -or
+                  $pkg.dependencyVersions.cmeta_cflow -cne $env:CMETA_VERSION) {
+                throw "Invalid shared SDK dependencies for $name"
+              }
+              $runtimePattern = "^(?:lib)?$name(?:[.\d]+)?\.(?:dll|so|dylib)(?:[.\d]+)?$"
+              if (!$pkg.runtimeBins -or ($pkg.runtimeBins | Where-Object { (Split-Path -Leaf $_) -cnotmatch $runtimePattern })) {
+                throw "Unexpected runtime files in $name package metadata"
+              }
+            }
+            if ($name -ceq 'turbo_orm' -and
+                ('data_bind' -cnotin $pkg.runtimeDeps -or
+                 $pkg.dependencyVersions.data_bind -cne $env:SALTS_UTILS_VERSION)) {
+              throw 'Turbo ORM metadata must preserve the DataBind runtime dependency'
+            }
           }
           $dependencies = @(Get-Content build/ci-inputs/sdks.json -Raw | ConvertFrom-Json | Where-Object id -CEQ $env:SDK_ID)
           @{schema=1; version=$version; source=$env:GITHUB_SHA; profile=$env:SDK_ID;

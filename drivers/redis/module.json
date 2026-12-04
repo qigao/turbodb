@@ -110,10 +110,11 @@
         ]
       },
       "public": {
-        "deps": ["saltsbase_core", "cmeta_cflow"],
+        "deps": ["salts", "cmeta_cflow"],
         "includeDirs": ["."]
       },
       "private": {
+        "deps": ["turbodb_sdk_versions"],
         "includeDirs": ["$builddir/drivers/redis"],
         "defines": {
           "REDIS_BUILD": null
@@ -129,6 +130,7 @@
         }
       ],
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "redis_export.h",

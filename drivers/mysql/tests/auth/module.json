@@ -10,7 +10,7 @@
         "files": ["mysql_auth_boundary_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest"]
+        "deps": ["turbodb_mysql", "tinytest"]
       },
       "test": {
         "name": "mysql_auth_boundary",

@@ -10,7 +10,7 @@
         "files": ["orm_sqlite_plugin_test.c"]
       },
       "private": {
-        "deps": ["turbo_orm", "saltsbase_tinytest", "cmeta_cflow", "saltsbase_core", "turbodb_types"],
+        "deps": ["turbo_orm", "tinytest", "cmeta_cflow", "salts", "turbodb_types"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null

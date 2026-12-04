@@ -10,7 +10,7 @@
         "files": ["mysql_client_cpp_test.cpp"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest"]
+        "deps": ["turbodb_mysql", "tinytest"]
       },
       "test": {
         "name": "mysql_client_cpp",
@@ -27,7 +27,7 @@
         "files": ["mysql_client_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltsbase_tinytest"]
+        "deps": ["turbodb_mysql", "tinytest"]
       },
       "test": {
         "name": "mysql_client",
@@ -44,7 +44,7 @@
         "files": ["mysql_script_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltscnet_cnet", "saltsbase_tinytest"]
+        "deps": ["turbodb_mysql", "cnet", "tinytest"]
       },
       "test": {
         "name": "mysql_script",
@@ -61,7 +61,7 @@
         "files": ["mysql_session_mock_test.c"]
       },
       "private": {
-        "deps": ["turbodb_mysql", "saltscnet_cnet", "saltsbase_tinytest"]
+        "deps": ["turbodb_mysql", "cnet", "tinytest"]
       },
       "test": {
         "name": "mysql_session_mock",

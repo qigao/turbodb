@@ -10,7 +10,7 @@
         "files": ["backend_profile_test.c"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "tinytest", "turbodb_types"],
         "defines": {
           "ORM_C_STATIC": null,
           "ORM_NATIVE_OWNER_CANDIDATE": null
@@ -31,7 +31,7 @@
         "files": ["execution_plan_test.c"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "saltsbase_cserde", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "cserde", "tinytest", "turbodb_types"],
         "includeDirs": ["../../include/orm", "../../src/abi", "../../src/flow"],
         "defines": {
           "ORM_C_STATIC": null,

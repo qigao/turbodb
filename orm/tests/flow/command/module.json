@@ -10,7 +10,7 @@
         "files": ["orm_command_publisher_mock_test.c"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "cmeta_cflow", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "cmeta_cflow", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../include/orm", "../../../src/flow"],
         "defines": {
           "ORM_C_STATIC": null,

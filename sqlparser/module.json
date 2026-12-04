@@ -13,7 +13,7 @@
         ]
       },
       "private": {
-        "deps": ["cmeta_cstl", "saltsbase_core"],
+        "deps": ["cmeta_cstl", "salts"],
         "includeDirs": ["src", "$builddir/sqlparser"]
       },
       "public": {
@@ -61,6 +61,7 @@
         }
       ],
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "include",

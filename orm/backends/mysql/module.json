@@ -22,7 +22,7 @@
           "turbodb_mysql",
           "cmeta_cstl",
           "turbodb_schema_support",
-          "saltsbase_json",
+          "json_parser",
           "turbodb_types",
           "cmeta_cflow"
         ],

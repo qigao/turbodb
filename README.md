@@ -105,7 +105,7 @@ The tool supports:
 
 ### Build
 
-Install Slate 0.1.21, Ninja, Python 3.12+ and pkgconf. Restore the pinned
+Install Slate 0.1.26, Ninja, Python 3.12+ and pkgconf. Restore the pinned
 SDKs and generators listed below. Copy `.env.example` to `.env` and set the
 paths for your compiler and target. Slate reads this file directly. Process
 environment variables take precedence.
@@ -332,12 +332,15 @@ Existing consumers can load the drivers from `lib/turbodb/drivers/`.
 Windows consumers that deploy DLLs manually should place the selected SDK
 runtime dependencies beside their executable. The ORM requires DataBind and
 the PostgreSQL driver also requires CNet and libpq.
-Consumers can import `share/slate/<target>/pkg.json` through `libraries` and
-link `turbo_orm`, `orm_cpp`, `tedis`, `sqlparser` or `turbodb_mysql`.
-The dev component also includes pkg-config metadata. Import the matching
-Salts and CMeta SDKs for the selected components.
+Consumers can import `share/slate/<target>/pkg.json` through a Slate
+`provider.path` and link `turbo_orm`, `orm_cpp`, `tedis`, `sqlparser` or
+`turbodb_mysql`. The exports record cross-SDK dependencies by package name
+and exact version with `install.packageDeps`. Declare the corresponding
+Salts and CMeta packages under their published names. Slate uses those
+packages to stage their runtime libraries. The dev component also includes
+pkg-config metadata.
 
-The project uses one build graph for local development and all seven release profiles.
+The project uses one build graph for local development and all eight release profiles.
 Module-local Slate tasks own generated sources, test fixtures and install inputs.
 To roll back the build migration, restore the preceding build manifests and CI
 workflow together and use their matching SDKs in a separate build directory.

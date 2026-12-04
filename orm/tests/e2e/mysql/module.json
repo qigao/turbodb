@@ -10,7 +10,7 @@
         "files": ["mysql_driver_live_test.c"]
       },
       "private": {
-        "deps": ["turbo_orm", "cmeta_cflow", "saltsbase_core", "turbodb_types"],
+        "deps": ["turbo_orm", "cmeta_cflow", "salts", "turbodb_types"],
         "includeDirs": ["../../../include/orm"],
         "defines": {
           "ORM_C_STATIC": null
@@ -68,11 +68,11 @@
       },
       "private": {
         "deps": [
-          "saltscnet_cnet",
-          "saltscnet_crypto",
-          "saltsbase_cserde",
+          "cnet",
+          "salts_crypto",
+          "cserde",
           "cmeta_cflow",
-          "saltsbase_core",
+          "salts",
           "turbodb_types"
         ],
         "includeDirs": [

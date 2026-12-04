@@ -11,7 +11,7 @@
         "files": ["dbtool_cli_test.c"]
       },
       "private": {
-        "deps": ["turbodb_dbtool_core", "saltsbase_tinytest"],
+        "deps": ["turbodb_dbtool_core", "tinytest"],
         "includeDirs": ["../src"]
       },
       "test": {
@@ -29,7 +29,7 @@
         "files": ["dbtool_file_test.c"]
       },
       "private": {
-        "deps": ["turbodb_dbtool_core", "saltsbase_tinytest"],
+        "deps": ["turbodb_dbtool_core", "tinytest"],
         "includeDirs": ["../src"]
       },
       "test": {

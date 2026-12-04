@@ -19,10 +19,10 @@
         "deps": [
           "orm_c_test_static",
           "postgresql",
-          "saltscnet_cnet",
+          "cnet",
           "cmeta_cflow",
-          "saltsbase_tinytest",
-          "cmeta_tinymock",
+          "tinytest",
+          "tinymock",
           "turbodb_types"
         ],
         "includeDirs": [
@@ -54,7 +54,7 @@
         ]
       },
       "private": {
-        "deps": ["orm_c_test_static", "saltscnet_cnet", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "cnet", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../include/orm", "../../../backends/postgresql"],
         "defines": {
           "ORM_C_STATIC": null,
@@ -76,7 +76,7 @@
         "files": ["orm_postgres_flow_test.c", "../../../backends/postgresql/orm_postgres_cursor.c"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "cmeta_cflow", "cmeta_tinymock", "turbodb_types"],
+        "deps": ["orm_c_test_static", "cmeta_cflow", "tinymock", "turbodb_types"],
         "includeDirs": ["../../../include/orm", "../../../src/flow", "../../../backends/postgresql"],
         "defines": {
           "ORM_C_STATIC": null,
@@ -105,10 +105,10 @@
       "private": {
         "deps": [
           "orm_test_support",
-          "saltsbase_core",
-          "saltscnet_cnet",
+          "salts",
+          "cnet",
           "cmeta_cflow",
-          "saltsbase_tinytest",
+          "tinytest",
           "turbodb_types"
         ],
         "includeDirs": [
@@ -141,7 +141,7 @@
         ]
       },
       "private": {
-        "deps": ["orm_c_test_static", "saltsbase_tinytest", "turbodb_types"],
+        "deps": ["orm_c_test_static", "tinytest", "turbodb_types"],
         "includeDirs": ["../../../include/orm", "../../../src/abi", "../../../backends/postgresql"],
         "defines": {
           "ORM_C_STATIC": null,

@@ -32,7 +32,7 @@
         "deps": [
           "orm_cpp",
           "openwtl",
-          "saltsbase_ini",
+          "ini_parser",
           "turbodb_app_editor_deps",
           "studio_resources",
           "turbodb_types",

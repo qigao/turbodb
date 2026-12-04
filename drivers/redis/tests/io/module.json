@@ -11,7 +11,7 @@
         "files": ["test_redis_io_mock.c"]
       },
       "private": {
-        "deps": ["cmeta_cflow", "saltsbase_core", "saltsbase_tinytest"],
+        "deps": ["cmeta_cflow", "salts", "tinytest"],
         "defines": {
           "REDIS_STATIC": null
         }

@@ -67,8 +67,12 @@ def editor_module(name, files, includes, resource, driver, arch, system_librarie
 def prepare_project(workspace, driver, arch):
     slates = workspace / "slates"
     shutil.copytree(ROOT / "slates/templates", slates / "templates")
-    for filename in ("Platforms.json", "Tools.json"):
-        shutil.copyfile(ROOT / "slates" / filename, slates / filename)
+    platforms = json.loads((ROOT / "slates/Platforms.json").read_bytes())
+    if driver == "llvm-mingw":
+        # The editor DLLs link the compiler runtime statically.
+        del platforms["toolchains"]["llvm-mingw-" + arch]["runtimeBins"]
+    (slates / "Platforms.json").write_text(json.dumps(platforms), encoding="utf-8")
+    shutil.copyfile(ROOT / "slates/Tools.json", slates / "Tools.json")
     source_locks = json.loads((ROOT / "app/editor-sources.json").read_bytes())
     scintilla = restore_source(workspace, "scintilla", source_locks["scintilla"])
     lexilla = restore_source(workspace, "lexilla", source_locks["lexilla"])

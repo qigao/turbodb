@@ -61,11 +61,11 @@
         ]
       },
       "public": {
-        "deps": ["turbodb_types", "saltsbase_core", "cmeta_cflow"],
+        "deps": ["turbodb_types", "salts", "cmeta_cflow"],
         "includeDirs": ["include/orm"]
       },
       "private": {
-        "deps": ["saltsbase_cserde", "saltsutils_databind", "cmeta_plugin", "cmeta_cstl"],
+        "deps": ["cserde", "data_bind", "cmeta_plugin", "cmeta_cstl"],
         "includeDirs": ["src/abi", "src/flow", "src/sql", "src/driver", "src/runtime"],
         "defines": {
           "ORM_C_BUILD": null,
@@ -76,6 +76,7 @@
         "symbolVisibility": "hidden"
       },
       "install": {
+        "packageDeps": true,
         "headers": [
           {
             "from": "include/orm/orm.h",
@@ -129,7 +130,7 @@
       "public": {
         "deps": ["turbo_orm", "cmeta_cflow"]
       },
-      "install": {}
+      "install": { "packageDeps": true }
     }
   }
 }

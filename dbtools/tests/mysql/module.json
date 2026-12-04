@@ -11,7 +11,7 @@
         "files": ["dbtool_mysql_test.c"]
       },
       "private": {
-        "deps": ["turbodb_schema_support", "saltsbase_json", "saltsbase_tinytest", "cmeta_tinymock"],
+        "deps": ["turbodb_schema_support", "json_parser", "tinytest", "tinymock"],
         "includeDirs": ["../../../drivers/mysql"]
       },
       "test": {
