@@ -410,3 +410,16 @@ JUnit 为 `build/native-release-user/ctest-release.xml`。
 - Slate 0.1.26 的 `tests-mingw` 完整构建、92 项 `local` 测试、安装与
   7 个包的元数据检查通过。将检查所期望的 CNet 版本改为 0.1.29 后，
   校验按预期拒绝了引用 0.1.30 的 MySQL 包。
+
+## Redis 取消时的发送和关闭顺序（2026-12-12）
+
+- [CI 48992579413](https://github.com/qigao/turbodb/actions/runs/48992579413)
+  中 Linux x64 重连测试接受了两条连接，但只收到一条命令。CONNECT 的
+  ACK 可以先于暂存的 SEND，运行时空闲不能证明发送完成。测试沿 Publisher
+  的 WAIT 继续推进，确认进入 `REDIS_COMMAND_REPLY_UNKNOWN` 后再取消。
+- Windows x64 的部分回复取消测试在销毁运行时时返回 `SALTS_EBUSY`。
+  IOCP 完成回调唤醒驱动后，驱动可能先于回调退出。所有 Publisher 分离后，
+  先用 backend shutdown 等待工作线程退出，保留 backend 存储和执行器，
+  待桥接 Actor 销毁后再释放二者。保留原有忙状态检查和错误传播。
+- 本地 Windows x64 的 `tests-mingw` 预设下，`test_redis_pool` 和
+  `test_redis_cflow` 各连续运行 10 次通过。

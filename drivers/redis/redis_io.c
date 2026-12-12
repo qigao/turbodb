@@ -776,6 +776,14 @@ int redis_io_runtime_destroy(redis_io_runtime *runtime) {
   }
   impl->destroying = true;
   sync_mutex_unlock(&impl->gate);
+  /* All Publishers have detached. A native completion can still be
+     returning from the bridge wake after the driver has gone idle.
+     Join the backend worker while the Actor and its Executor are alive.
+     Keep backend storage until the Actor releases its borrowed handle. */
+  if (impl->backend_live) {
+    status = cflow_io_native_backend_shutdown(&impl->backend);
+    if (status != SALTS_OK && status != SALTS_EALREADY) goto failed;
+  }
   if (impl->bridge_live) {
     status = cflow_io_actor_close(&impl->bridge);
     if (status != SALTS_OK && status != SALTS_EALREADY) goto failed;
@@ -793,8 +801,6 @@ int redis_io_runtime_destroy(redis_io_runtime *runtime) {
     impl->bridge_live = false;
   }
   if (impl->backend_live) {
-    status = cflow_io_native_backend_shutdown(&impl->backend);
-    if (status != SALTS_OK && status != SALTS_EALREADY) goto failed;
     status = cflow_io_native_backend_destroy(&impl->backend);
     if (status != SALTS_OK) goto failed;
     impl->backend_live = false;

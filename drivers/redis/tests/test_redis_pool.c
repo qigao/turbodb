@@ -287,10 +287,15 @@ suite("drivers/redis CFlow connection pool") {
                 SALTS_OK);
     step = redis_pool_stream_next(&cancelled);
     check_equal(step.kind, REDIS_CFLOW_STREAM_WAIT);
-    check_equal(redis_io_runtime_wait_idle(&runtime, UINT64_C(5000000000)),
-                SALTS_OK);
-    step = redis_pool_stream_next(&cancelled);
+    /* A wake can acknowledge CONNECT before the staged SEND has run.
+       Cancel only after the full command has reached the receive phase. */
+    while (step.kind == REDIS_CFLOW_STREAM_WAIT &&
+           step.outcome == REDIS_COMMAND_SEND_UNCERTAIN) {
+      redis_pool_test_wait(&step.waitable);
+      step = redis_pool_stream_next(&cancelled);
+    }
     check_equal(step.kind, REDIS_CFLOW_STREAM_WAIT);
+    check_equal(step.outcome, REDIS_COMMAND_REPLY_UNKNOWN);
     check_equal(redis_pool_stream_cancel(&cancelled), SALTS_OK);
     check_equal(redis_pool_stream_destroy(&cancelled), SALTS_OK);
 
