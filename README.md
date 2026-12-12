@@ -215,18 +215,16 @@ shape or retrying a failed query. A completed snapshot is transferred only after
 checked native disposal; close is a control-plane operation that may block.
 See [async query ownership](orm/stream-async.md).
 
-The shared [SDK matrix](.github/ci/sdk-matrix.json) defines seven production
-profiles: Linux Clang x64/ARM64,
-macOS Clang ARM64, Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
-TurboDB 0.1.10 qualified these profiles with CNet 0.1.22 and SaltsUtils 0.1.12.
-Those SDKs include the 16 KiB-aligned Android DataBind runtime.
-The five desktop profiles run the Slate local suite after the full build; Android
+The shared [SDK matrix](.github/ci/sdk-matrix.json) defines eight production
+profiles covering Linux GCC x64, Linux Clang x64/ARM64, macOS Clang ARM64,
+Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
+The six desktop profiles run the Slate local suite after the full build. Android
 profiles cross-build, install, and verify every installed shared library's ELF
 LOAD alignment is at least 16 KiB. Android device execution and live database
 E2E beyond the Linux x64 MySQL gate remain separate validation requirements.
 
-TurboDB 0.1.5 also qualified GCC, MSVC, ASan+UBSan and TSan SDK
-variants. TurboDB 0.1.10 publishes the seven profiles above. Existing local build/test
+TurboDB 0.1.5 also qualified MSVC, ASan+UBSan and TSan SDK
+variants. Existing local build/test
 presets are retained for explicitly matched SDK sets, not as an implicit
 fallback to earlier releases or an uninstrumented sanitizer dependency.
 See #231 for restoring the additional qualification profiles when coherent
@@ -236,9 +234,9 @@ upstream inputs are available.
 pushes and manual dispatch, including build and workflow changes. Windows
 Studio and its editor ABI checks belong to the same matrix. Successful jobs
 upload SDK TARs with provenance, Studio binaries and formal test reports as CI
-artifacts. Compiler names are explicit in archive profiles; the current release publishes
-only the seven matching configurations. Release publication
-is manual; CI does not create tags, GitHub Releases or package feed uploads.
+artifacts. Each release publishes one SDK TAR per matrix profile.
+Maintainers create tags and GitHub Releases manually. CI does not upload
+packages to a package feed.
 
 Clang sanitizer builds resolve runtime hooks from the final test/application
 executable, so instrumented ORM DSOs omit `-z defs`. Production Linux builds
