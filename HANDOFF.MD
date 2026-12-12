@@ -397,3 +397,16 @@ JUnit 为 `build/native-release-user/ctest-release.xml`。
   `slate install --components runtime,dev` 均通过。日志位于
   `build/turbowasm-package-deps-{build,tests,install}.log`。
   其他平台和外部数据库服务测试尚待 CI 验证。
+
+## CNet 0.1.30 发布清单校验（2026-12-12）
+
+- 若准备 SDK 时出现 `CNet release manifest identity/composition mismatch`，
+  检查 CNet 生产者使用的 vcpkg-cache 来源。0.1.29 记录 `cache_version`，
+  0.1.30 的 [生产流程](https://github.com/qigao/salts-cnet/blob/v0.1.30/.github/workflows/ci.yml)
+  记录基础设施提交 `cache_source`。该提交与 TurboDB 选择的预装包版本分别校验。
+- CI 在 qigao/vcpkg-cache 核实提交，并核对每个平台 SDK 的内嵌清单。
+  本地执行准备步骤，8 个平台的 32 个 SDK 归档校验通过。Windows x64
+  的四个归档与 CHttp 0.2.5 记录的 SHA-256 一致。
+- Slate 0.1.26 的 `tests-mingw` 完整构建、92 项 `local` 测试、安装与
+  7 个包的元数据检查通过。将检查所期望的 CNet 版本改为 0.1.29 后，
+  校验按预期拒绝了引用 0.1.30 的 MySQL 包。

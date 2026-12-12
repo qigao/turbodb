@@ -36,9 +36,9 @@ env:
   GH_TOKEN: ${{ github.token }}
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
-  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.15' }}
-  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.16' }}
-  SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.29' }}
+  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.16' }}
+  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.17' }}
+  SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.30' }}
 
 jobs:
   prepare:
@@ -151,8 +151,18 @@ jobs:
               if ($manifest.schema -ne 1 -or $manifest.tag -cne $release.tag_name -or
                   "$($manifest.ci.runId)" -cnotmatch '^[1-9][0-9]*$' -or
                   "$($manifest.ci.runAttempt)" -cnotmatch '^[1-9][0-9]*$' -or
-                  $manifest.base_version -cne $env:SALTS_BASE_VERSION -or
-                  $manifest.cache_version -cne $env:VCPKG_CACHE_VERSION) { throw 'CNet release manifest identity/composition mismatch' }
+                  $manifest.base_version -cne $env:SALTS_BASE_VERSION) { throw 'CNet release manifest identity/composition mismatch' }
+              # CNet now records the infrastructure checkout, independent of our preinstalled cache release.
+              if ([version]$p.version -ge [version]'0.1.30') {
+                $cacheField = 'cache_source'
+                if ($manifest.cache_source -cnotmatch '^[0-9a-f]{40}$' -or
+                    (Api "repos/qigao/vcpkg-cache/git/commits/$($manifest.cache_source)").sha -cne $manifest.cache_source) {
+                  throw 'Invalid CNet vcpkg-cache source commit'
+                }
+              } else {
+                $cacheField = 'cache_version'
+                if ($manifest.cache_version -cne $env:VCPKG_CACHE_VERSION) { throw 'CNet cache version mismatch' }
+              }
               $producerId = $manifest.ci.runId
               $producerUrl = "https://github.com/$repository/actions/runs/$producerId"
               $tree = (Api "repos/$repository/git/commits/$($manifest.commit)").tree.sha
@@ -202,7 +212,7 @@ jobs:
                     $embedded.triplet -cne $entry.triplet -or $embedded.compiler -cne $sdkCompiler -or
                     $embedded.native_tests -ne $entry.test -or
                     $embedded.base_version -cne $env:SALTS_BASE_VERSION -or
-                    $embedded.cache_version -cne $env:VCPKG_CACHE_VERSION -or
+                    $embedded.$cacheField -cne $manifest.$cacheField -or
                     $sdk.file -cne "salts-cnet-$($p.version)-$profile.tar" -or
                     $sdk.sizeBytes -le 0) { throw 'CNet SDK identity/composition mismatch' }
               }
@@ -379,6 +389,11 @@ jobs:
                 ('data_bind' -cnotin $pkg.runtimeDeps -or
                  $pkg.dependencyVersions.data_bind -cne $env:SALTS_UTILS_VERSION)) {
               throw 'Turbo ORM metadata must preserve the DataBind runtime dependency'
+            }
+            if ($name -ceq 'turbodb_mysql' -and
+                ($pkg.dependencyVersions.cnet -cne $env:SALTS_CNET_VERSION -or
+                 $pkg.dependencyVersions.salts_crypto -cne $env:SALTS_CNET_VERSION)) {
+              throw 'MySQL metadata must reference CNet and Crypto from the selected CNet release'
             }
           }
           $dependencies = @(Get-Content build/ci-inputs/sdks.json -Raw | ConvertFrom-Json | Where-Object id -CEQ $env:SDK_ID)

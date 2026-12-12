@@ -174,13 +174,17 @@ guard-page input bounds, output capacity and in-place lowering.
 Select exact published versions through the parent environment or `.env`.
 The configured versions are [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
 [SaltsBase 0.1.17](https://github.com/qigao/salts-base/releases/tag/v0.1.17),
-[CMeta 0.1.15](https://github.com/qigao/cmeta/releases/tag/v0.1.15),
-[SaltsUtils 0.1.16](https://github.com/qigao/salts-utils/releases/tag/v0.1.16), and
-[CNet 0.1.29](https://github.com/qigao/salts-cnet/releases/tag/v0.1.29).
+[CMeta 0.1.16](https://github.com/qigao/cmeta/releases/tag/v0.1.16),
+[SaltsUtils 0.1.17](https://github.com/qigao/salts-utils/releases/tag/v0.1.17), and
+[CNet 0.1.30](https://github.com/qigao/salts-cnet/releases/tag/v0.1.30).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
 matched release set. The infrastructure checkout must
 match the selected release. Upgrades use separate versioned SDK directories.
+Starting with CNet 0.1.30, `cache_source` identifies the vcpkg-cache commit
+used by CNet's producer. CI verifies that commit and checks it against each
+embedded SDK manifest. TurboDB still selects its preinstalled dependency
+archive through `VCPKG_CACHE_VERSION`.
 
 Select `SALTS_BASE_ROOT`, `CMETA_ROOT`, `SALTS_UTILS_ROOT`, `SALTS_CNET_ROOT`,
 `VCPKG_INSTALLED_DIR`, `TURBODB_RE2C_ROOT`, and `LEMON_ROOT` in the loaded parent
