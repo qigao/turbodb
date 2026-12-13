@@ -37,6 +37,18 @@
       "test": true
     },
     {
+      "id": "linux-gcc-arm64",
+      "runner": "ubuntu-24.04-arm",
+      "compiler": "gcc",
+      "sdk": "linux-gcc-arm64",
+      "cnet": "linux-gcc-arm64",
+      "triplet": "arm64-linux",
+      "host_triplet": "arm64-linux",
+      "host": "linux-arm64",
+      "preset": "tests-linux-gcc-arm64",
+      "test": true
+    },
+    {
       "id": "macos-clang-arm64",
       "runner": "macos-15",
       "compiler": "clang",
@@ -61,6 +73,18 @@
       "test": true
     },
     {
+      "id": "windows-msvc-x64",
+      "runner": "windows-2025",
+      "compiler": "msvc",
+      "sdk": "windows-msvc-x64",
+      "cnet": "windows-msvc-x64",
+      "triplet": "x64-windows",
+      "host_triplet": "x64-windows",
+      "host": "windows-x64",
+      "preset": "tests-msvc",
+      "test": true
+    },
+    {
       "id": "windows-llvm-mingw-arm64",
       "runner": "windows-11-arm",
       "compiler": "llvm-mingw",
@@ -70,6 +94,18 @@
       "host_triplet": "qigao-arm64-windows-llvm-mingw",
       "host": "windows-arm64",
       "preset": "tests-mingw-arm64",
+      "test": true
+    },
+    {
+      "id": "windows-msvc-arm64",
+      "runner": "windows-11-arm",
+      "compiler": "msvc",
+      "sdk": "windows-msvc-arm64",
+      "cnet": "windows-msvc-arm64",
+      "triplet": "arm64-windows",
+      "host_triplet": "arm64-windows",
+      "host": "windows-arm64",
+      "preset": "tests-msvc-arm64",
       "test": true
     },
     {

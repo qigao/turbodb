@@ -87,6 +87,11 @@
       "tests": true,
       "config": "tests-msvc"
     },
+    "tests-msvc-arm64": {
+      "inherits": "tests-msvc",
+      "targetPlatform": "windows-arm64",
+      "toolchain": "msvc-arm64"
+    },
     "debug-tests-msvc": {
       "inherits": "debug-msvc",
       "tests": true,
@@ -112,6 +117,11 @@
       "targetPlatform": "linux-x64",
       "toolchain": "gcc-linux-x64",
       "styles": ["gcc-linux"]
+    },
+    "tests-linux-gcc-arm64": {
+      "inherits": "tests-linux-gcc-x64",
+      "targetPlatform": "linux-arm64",
+      "toolchain": "gcc-linux-arm64"
     },
     "tests-macos-arm64": {
       "inherits": "tests",

@@ -38,7 +38,7 @@ env:
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
   CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.16' }}
   SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.17' }}
-  SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.30' }}
+  SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.31' }}
 
 jobs:
   prepare:

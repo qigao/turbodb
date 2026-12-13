@@ -176,7 +176,7 @@ The configured versions are [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-c
 [SaltsBase 0.1.17](https://github.com/qigao/salts-base/releases/tag/v0.1.17),
 [CMeta 0.1.16](https://github.com/qigao/cmeta/releases/tag/v0.1.16),
 [SaltsUtils 0.1.17](https://github.com/qigao/salts-utils/releases/tag/v0.1.17), and
-[CNet 0.1.30](https://github.com/qigao/salts-cnet/releases/tag/v0.1.30).
+[CNet 0.1.31](https://github.com/qigao/salts-cnet/releases/tag/v0.1.31).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
 matched release set. The infrastructure checkout must
@@ -215,15 +215,15 @@ shape or retrying a failed query. A completed snapshot is transferred only after
 checked native disposal; close is a control-plane operation that may block.
 See [async query ownership](orm/stream-async.md).
 
-The shared [SDK matrix](.github/ci/sdk-matrix.json) defines eight production
-profiles covering Linux GCC x64, Linux Clang x64/ARM64, macOS Clang ARM64,
-Windows LLVM-MinGW x64/ARM64, and Android x64/ARM64.
-The six desktop profiles run the Slate local suite after the full build. Android
+The shared [SDK matrix](.github/ci/sdk-matrix.json) defines eleven production
+profiles covering Linux GCC and Clang x64/ARM64, macOS Clang ARM64,
+Windows LLVM-MinGW and MSVC x64/ARM64, and Android x64/ARM64.
+The nine desktop profiles run the Slate local suite after the full build. Android
 profiles cross-build, install, and verify every installed shared library's ELF
 LOAD alignment is at least 16 KiB. Android device execution and live database
 E2E beyond the Linux x64 MySQL gate remain separate validation requirements.
 
-TurboDB 0.1.5 also qualified MSVC, ASan+UBSan and TSan SDK
+TurboDB 0.1.5 also qualified ASan+UBSan and TSan SDK
 variants. Existing local build/test
 presets are retained for explicitly matched SDK sets, not as an implicit
 fallback to earlier releases or an uninstrumented sanitizer dependency.
@@ -342,7 +342,7 @@ Salts and CMeta packages under their published names. Slate uses those
 packages to stage their runtime libraries. The dev component also includes
 pkg-config metadata.
 
-The project uses one build graph for local development and all eight release profiles.
+The project uses one build graph for local development and all eleven release profiles.
 Module-local Slate tasks own generated sources, test fixtures and install inputs.
 To roll back the build migration, restore the preceding build manifests and CI
 workflow together and use their matching SDKs in a separate build directory.
