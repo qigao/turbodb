@@ -31,7 +31,8 @@ def restore_source(workspace, name, source):
     return checkout
 
 
-def editor_module(name, files, includes, resource, driver, arch, system_libraries):
+def editor_module(name, files, includes, resource, driver, arch, system_libraries,
+                  module_definition=None):
     msvc = driver == "msvc"
     compiled_resource = "$builddir/" + name + (".res" if msvc else ".o")
     resource_tool = "msvc-rc" if msvc else "windres-" + arch
@@ -42,8 +43,8 @@ def editor_module(name, files, includes, resource, driver, arch, system_librarie
     link_flags = []
     if not msvc:
         link_flags.append("-static")
-    elif name == "Lexilla":
-        link_flags.append("/DEF:$root/lexilla/src/Lexilla.def")
+    elif module_definition is not None:
+        link_flags.append("/DEF:" + module_definition.as_posix())
     return {
         "kind": "shared",
         "outputPrefix": "",
@@ -107,6 +108,7 @@ def prepare_project(workspace, driver, arch):
                 "Lexilla", [path.relative_to(workspace).as_posix() for path in lexilla_sources],
                 ["lexilla/include", "lexilla/lexlib", "scintilla/include"],
                 "$root/lexilla/src/LexillaVersion.rc", driver, arch, [],
+                module_definition=lexilla / "src/Lexilla.def",
             ),
         },
     }

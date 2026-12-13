@@ -116,12 +116,13 @@
       "inherits": "tests",
       "targetPlatform": "linux-x64",
       "toolchain": "gcc-linux-x64",
-      "styles": ["gcc-linux"]
+      "styles": ["gcc-linux", "gcc-x64"]
     },
     "tests-linux-gcc-arm64": {
-      "inherits": "tests-linux-gcc-x64",
+      "inherits": "tests",
       "targetPlatform": "linux-arm64",
-      "toolchain": "gcc-linux-arm64"
+      "toolchain": "gcc-linux-arm64",
+      "styles": ["gcc-linux", "gcc-arm64"]
     },
     "tests-macos-arm64": {
       "inherits": "tests",
@@ -187,11 +188,16 @@
     "msvc-warnings": {
       "flags": ["/wd4996", "/wd4324", "/wd4245", "/wd4100", "/wd4200", "/wd4267", "/wd4244"]
     },
+    "gcc-x64": {
+      "flags": ["-fcf-protection=full"]
+    },
+    "gcc-arm64": {
+      "flags": ["-mbranch-protection=standard"]
+    },
     "gcc-linux": {
       "options": {
         "cFlags": [
           "-fstack-protector-strong",
-          "-fcf-protection=full",
           "-fstack-clash-protection",
           "-Wall",
           "-Wextra",
@@ -206,7 +212,6 @@
         "cxxFlags": [
           "-D_GLIBCXX_ASSERTIONS=1",
           "-fstack-protector-strong",
-          "-fcf-protection=full",
           "-fstack-clash-protection",
           "-Wall",
           "-Wextra",

@@ -1,5 +1,14 @@
 # 构建与性能排障记录
 
+## Linux GCC ARM64 与 Windows MSVC 编辑器构建
+
+[首次扩展矩阵](https://github.com/qigao/turbodb/actions/runs/49044275124)中，
+ARM64 GCC 拒绝 x64 的 `-fcf-protection=full`。两个 GCC 预设共享告警和栈保护，
+分开选择 x64 的控制流保护与 ARM64 的 `-mbranch-protection=standard`。
+Slate 0.1.26 将 `/DEF:$root/lexilla/src/Lexilla.def` 原样传给 MSVC，导致 LNK1104。
+生成编辑器工程时从已解包的 Lexilla 源目录传入绝对路径后，本地 MSVC x64
+已用 `app/build_editors.py` 成功生成 Lexilla 和 Scintilla 两个 DLL。
+
 ## TurboDB 0.1.10 的 Android SDK 验收
 
 完整安装会包含上游的 DataBind 运行库。首次 Android x64 和 ARM64 验收
