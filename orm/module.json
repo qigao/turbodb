@@ -6,6 +6,14 @@
       "variants": [
         {
           "when": {
+            "os": "linux"
+          },
+          "public": {
+            "libs": ["${envPath:SALTS_UTILS_ROOT}/lib/libdata_bind.so"]
+          }
+        },
+        {
+          "when": {
             "os": "linux",
             "config": [
               "release",

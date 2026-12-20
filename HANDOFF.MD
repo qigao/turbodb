@@ -1,5 +1,20 @@
 # 构建与性能排障记录
 
+## Linux 链接 ORM 使用方时找不到 libdata_bind.so
+
+若 `libturbo_orm.so` 已构建，但 GNU ld 在链接
+`orm_sql_plugin_matrix_test` 时报告 `libdata_bind.so ... not found`，
+随后出现 `data_bind_message_plan_*` 未定义，先检查最终程序的链接输入。
+Slate 到达共享库边界后不会继续遍历其内部链接依赖。
+仅把 `data_bind` 放入 `turbo_orm.public.deps` 能导出 SDK 依赖和版本，
+但在 [CI 50694383341](https://github.com/qigao/turbodb/actions/runs/50694383341)
+的 Linux GCC、Clang 两种架构上仍然链接失败。
+
+Linux 变体通过 `turbo_orm.public.libs` 显式传递同一 SaltsUtils SDK 的
+`lib/libdata_bind.so`。验证时对 Linux x64 和 arm64 的 GCC、Clang
+preset 执行完整构建、local 测试和安装，检查安装后的包只引用可迁移路径。
+不要放宽未定义符号检查或在运行时路径中写入构建机的 SDK 目录。
+
 ## 首个过滤条件失败后误执行整表 UPDATE 或 DELETE
 
 若按表名创建的写命令在升级核心后返回 `ORM_STATUS_INVALID_STATE`，
