@@ -61,11 +61,11 @@
         ]
       },
       "public": {
-        "deps": ["turbodb_types", "salts", "cmeta_cflow", "cserde"],
+        "deps": ["turbodb_types", "salts", "cmeta_cflow", "cserde", "data_bind"],
         "includeDirs": ["include/orm"]
       },
       "private": {
-        "deps": ["data_bind", "cmeta_plugin", "cmeta_cstl"],
+        "deps": ["cmeta_plugin", "cmeta_cstl"],
         "includeDirs": ["src/abi", "src/flow", "src/sql", "src/driver", "src/runtime"],
         "defines": {
           "ORM_C_BUILD": null,

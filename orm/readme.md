@@ -1169,6 +1169,13 @@ owning C codec, SQL and mapping from [one schema](tests/flow/sqlite/settings.sch
 Compile the generated `settings.c` as C. The [Slate test target](tests/flow/sqlite/module.json)
 links `orm_cpp`, `data_bind`, `cserde` and `cmeta_cstl` directly.
 
+Starting with 0.1.17, the Slate package for `turbo_orm` exposes `data_bind`
+as a public dependency. The installed `orm_message.hpp` calls DataBind directly,
+and Linux linkers must resolve the shared library when linking applications.
+Import the matching SaltsUtils package from the release manifest. Older package
+metadata only records DataBind as a runtime dependency, so applications using
+those packages must declare their direct DataBind link requirements explicitly.
+
 ```sh
 salts-idlc orm/tests/flow/sqlite/settings.schema --lang c --output out/settings.h --source-output out/settings.c
 salts-idlc orm/tests/flow/sqlite/settings.schema --lang sqlite --output out/settings.sqlite.sql

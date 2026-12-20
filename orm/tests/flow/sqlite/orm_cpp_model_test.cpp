@@ -757,7 +757,8 @@ spec("ORM synchronous writes") {
     check_equal(db.patch<account>(1, 2).increment(&account::balance).affected(), UINT64_C(1));
     const auto changed = db.select<account>().where_key(1, 2).one();
     const auto peer = db.select<account>().where_key(2, 2).one();
-    check_true(changed->balance == 4.25 && peer->balance == 5.5);
+    check_equal(changed->balance, 4.25);
+    check_equal(peer->balance, 5.5);
   }
 
   it("checks reflected patch roles, comparison domains and integer widths before appending") {

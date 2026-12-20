@@ -776,11 +776,11 @@ spec("SaltsUtils compiled SQLite schema") {
     const auto low = db.from<Metric>().having(lowest < -1.5).having(maximum == INT64_MAX)
         .project(orm::as(minimum, &Metric::units), orm::as(lowest, &Metric::cost)).one();
     check_equal(low->units, INT64_MIN);
-    check_true(low->cost == -1.75);
+    check_equal(low->cost, -1.75);
     const auto high = db.from<Metric>().having(highest > 2.125).having(minimum == INT64_MIN)
         .project(orm::as(maximum, &Metric::units), orm::as(highest, &Metric::cost)).one();
     check_equal(high->units, INT64_MAX);
-    check_true(high->cost == 2.25);
+    check_equal(high->cost, 2.25);
     check_equal(association_status([&] { (void)(lowest >= std::numeric_limits<double>::infinity()); }),
                 ORM_STATUS_OUT_OF_RANGE);
     check_equal(association_status([&] { (void)(maximum < UINT64_MAX); }), ORM_STATUS_OUT_OF_RANGE);
@@ -804,7 +804,7 @@ spec("SaltsUtils compiled SQLite schema") {
       auto rows = summed();
       check_equal(rows.next(result).kind, CFLOW_STEP_VALUE);
       check_equal(result.units, INT64_MAX);
-      check_true(result.cost == 1.75);
+      check_equal(result.cost, 1.75);
     }
     execute(db.raw("insert into metrics values(1,0)").execute());
     auto rows = summed();
@@ -936,7 +936,7 @@ spec("SaltsUtils compiled SQLite schema") {
       check_equal(t.rows, INT64_C(2));
       check_equal(t.matched, INT64_C(2));
       check_equal(t.total, INT64_C(10));
-      check_true(t.mean == 5.0);
+      check_equal(t.mean, 5.0);
       check_equal(rows.next(t).kind, CFLOW_STEP_VALUE);
       check_equal(t.account, 3);
       check_equal(t.rows, INT64_C(1));

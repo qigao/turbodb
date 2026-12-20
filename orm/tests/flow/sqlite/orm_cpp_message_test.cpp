@@ -654,7 +654,7 @@ spec("DataBind MessagePlan model") {
       check_equal(row.samples, INT64_C(2));
       check_true(orm::field_state_of(row, &ScoreStats::total) == field_state::value);
       check_equal(row.total, INT64_C(2147483649));
-      check_true(row.mean == 1073741824.5);
+      check_equal(row.mean, 1073741824.5);
       ScoreStats_clear(&row);
     }
   }

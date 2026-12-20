@@ -400,9 +400,9 @@ jobs:
               }
             }
             if ($name -ceq 'turbo_orm' -and
-                ('data_bind' -cnotin $pkg.runtimeDeps -or
+                ('data_bind' -cnotin $pkg.public.deps -or
                  $pkg.dependencyVersions.data_bind -cne $env:SALTS_UTILS_VERSION)) {
-              throw 'Turbo ORM metadata must preserve the DataBind runtime dependency'
+              throw 'Turbo ORM metadata must publish the DataBind link dependency'
             }
             if ($name -ceq 'turbodb_mysql' -and
                 ($pkg.dependencyVersions.cnet -cne $env:SALTS_CNET_VERSION -or

@@ -346,6 +346,9 @@ struct association_loader {
   }
 
 private:
+  template <bool Many, typename Lookup>
+  static constexpr bool use_cache = !Many && !std::is_same_v<Lookup, std::nullptr_t>;
+
   template <typename Target, bool Many, typename Source, typename Collect, typename Lookup = std::nullptr_t>
   static void fetch(connection &db, transaction *tx, std::size_t batch_size,
                     const std::vector<association_column> &columns,
@@ -354,7 +357,6 @@ private:
     const auto &limits = db.limits_;
     const auto capacity = std::min(batch_size,
         std::min(limits.parameters, limits.predicates) / columns.size());
-    constexpr bool use_cache = !Many && !std::is_same_v<Lookup, std::nullptr_t>;
     association_index keys;
     collect([&](const auto &row) {
       auto key = read_association_key(row, columns, true);
@@ -366,7 +368,7 @@ private:
       result.positions_.push_back(it->second.position);
       if (!added) return;
       result.groups_.emplace_back();
-      if constexpr (use_cache) {
+      if constexpr (use_cache<Many, Lookup>) {
         if (auto *hit = lookup(columns, it->first)) {
           result.groups_.back().push_back(hit);
           ++result.count_;
@@ -378,7 +380,7 @@ private:
     });
 
     // Keep hits in the index until all duplicate positions have been assigned.
-    if constexpr (use_cache) {
+    if constexpr (use_cache<Many, Lookup>) {
       for (auto it = keys.begin(); it != keys.end();) {
         if (!result.groups_[it->second.position].empty()) it = keys.erase(it);
         else ++it;
