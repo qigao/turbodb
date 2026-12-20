@@ -36,8 +36,8 @@ env:
   GH_TOKEN: ${{ github.token }}
   VCPKG_CACHE_VERSION: ${{ inputs.vcpkg_cache_version || '0.1.9' }}
   SALTS_BASE_VERSION: ${{ inputs.salts_base_version || '0.1.17' }}
-  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.17' }}
-  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.18' }}
+  CMETA_VERSION: ${{ inputs.cmeta_version || '0.1.18' }}
+  SALTS_UTILS_VERSION: ${{ inputs.salts_utils_version || '0.1.19' }}
   SALTS_CNET_VERSION: ${{ inputs.salts_cnet_version || '0.1.31' }}
 
 jobs:
@@ -204,6 +204,20 @@ jobs:
               $sdks = @($manifest.sdks | Where-Object { $_.platform -ceq $profile -or $_.profile -ceq $profile })
               if ($sdks.Count -ne 1) { throw "$repository $($p.version) must publish one SDK for $profile" }
               $sdk = $sdks[0]
+              # A release can be reissued with the same version and different SDK bytes.
+              if ($p.repo -in @('cmeta','salts-utils')) {
+                $selected = $records | Where-Object id -CEQ $entry.id
+                $base = $selected | Where-Object key -CEQ 'SALTS_BASE'
+                if ($sdk.sdk_manifest.base.sha256 -cne $base.sha256) {
+                  throw "$repository $profile was built against a different SaltsBase archive"
+                }
+                if ($p.repo -eq 'salts-utils') {
+                  $cmeta = $selected | Where-Object key -CEQ 'CMETA'
+                  if ($sdk.sdk_manifest.cmeta.sha256 -cne $cmeta.sha256) {
+                    throw "$repository $profile was built against a different CMeta archive"
+                  }
+                }
+              }
               if ($p.repo -eq 'salts-cnet') {
                 $embedded = $sdk.sdk_manifest
                 $sdkCompiler = if ($entry.compiler -eq 'ndk') { 'clang' } else { $entry.compiler }

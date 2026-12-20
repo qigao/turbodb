@@ -174,8 +174,8 @@ guard-page input bounds, output capacity and in-place lowering.
 Select exact published versions through the parent environment or `.env`.
 The configured versions are [vcpkg-cache 0.1.9](https://github.com/qigao/vcpkg-cache/releases/tag/v0.1.9),
 [SaltsBase 0.1.17](https://github.com/qigao/salts-base/releases/tag/v0.1.17),
-[CMeta 0.1.17](https://github.com/qigao/cmeta/releases/tag/v0.1.17),
-[SaltsUtils 0.1.18](https://github.com/qigao/salts-utils/releases/tag/v0.1.18), and
+[CMeta 0.1.18](https://github.com/qigao/cmeta/releases/tag/v0.1.18),
+[SaltsUtils 0.1.19](https://github.com/qigao/salts-utils/releases/tag/v0.1.19), and
 [CNet 0.1.31](https://github.com/qigao/salts-cnet/releases/tag/v0.1.31).
 `.env.example` lists the version variables and SDK roots. PR and push CI
 use the pinned versions in `ci.yml`; manual dispatch can explicitly select a
@@ -246,7 +246,10 @@ continues to hide its static dependency symbols in both modes. See
 
 Preparation verifies selected releases against their public manifests, producer
 CI, source trees, archive sizes and digests, then distributes the same SDK and
-compiler inputs to every runner. Shared vcpkg-cache tooling bootstraps its
+compiler inputs to every runner. For each profile, the SaltsBase archive digest
+recorded by CMeta and SaltsUtils must match the selected SDK. SaltsUtils must
+also record the selected CMeta digest. This catches reissued archives even
+when their version numbers stay the same. Shared vcpkg-cache tooling bootstraps its
 pinned vcpkg tool on each runner and installs this repository's complete
 manifest before product configuration; its normal port-source downloads are
 separate from restoring SDK archives. The installed SDK contains relocatable Slate metadata, the selected link
