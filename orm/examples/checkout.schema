@@ -1,0 +1,24 @@
+schema Checkout [
+    id(1), version(1), byte_order(little),
+    db_init(sqlite, "INSERT INTO products(id, in_stock, price_cents) VALUES (11, 10, 1250), (22, 8, 450)")
+];
+
+[db_table("products"),
+ db_check(product_stock, sqlite, "in_stock >= 0"),
+ db_check(product_price, sqlite, "price_cents >= 0")]
+message Product {
+    [db_primary_key(1)] int32 id;
+    [db_column("in_stock")] int32 stock;
+    int32 price_cents;
+}
+
+[db_table("order_lines"),
+ db_foreign_key(product, Product, product_id, id),
+ db_check(line_quantity, sqlite, "quantity > 0"),
+ db_check(line_price, sqlite, "unit_cents >= 0")]
+message OrderLine {
+    [db_primary_key(1)] int32 order_id;
+    [db_primary_key(2)] int32 product_id;
+    int32 quantity;
+    int32 unit_cents;
+}

@@ -17,6 +17,8 @@ typedef struct orm_row_publisher_state {
   const cmeta_type_desc *output_type;
   DataBindNativeOptions bind_options;
   const DataBindMessagePlan *message_plan;
+  const cmeta_data_struct_shape *projection;
+  int has_boolean;
   orm_object_row_factory_t object_factory;
   const DataBindMessageObjectStateProvider *object_state_provider;
   void *scratch;
@@ -185,6 +187,108 @@ static orm_status_t orm_row_status_to_orm(DataBindStatus status) {
   }
 }
 
+static int orm_row_has_boolean(const cmeta_data_desc *row) {
+  if (row->kind != CMETA_DATA_STRUCT) return 0;
+  const cmeta_data_struct_shape *shape = row->shape;
+  for (size_t i = 0; i < shape->field_count; ++i)
+    if (shape->fields[i].value->kind == CMETA_DATA_BOOL) return 1;
+  return 0;
+}
+
+/* SQL labels are borrowed slices. Resolve a label once for both a projected
+ * message name and the destination type of the following scalar. */
+typedef struct orm_projected_reader {
+  cserde_reader *source;
+  const cmeta_data_struct_shape *projection;
+  const cmeta_data_struct_shape *canonical;
+  size_t depth;
+  int key;
+  int boolean_value;
+} orm_projected_reader;
+
+static void orm_decode_boolean(cserde_token *token) {
+  if (token->kind == CSERDE_SINT &&
+      (token->value.sint == 0 || token->value.sint == 1)) {
+    token->value.boolean = token->value.sint == 1;
+    token->kind = CSERDE_BOOL;
+  } else if (token->kind == CSERDE_UINT && token->value.uint <= 1u) {
+    token->value.boolean = token->value.uint == 1u;
+    token->kind = CSERDE_BOOL;
+  }
+}
+
+static cserde_status orm_projected_next(void *context, cserde_token *out) {
+  orm_projected_reader *reader = (orm_projected_reader *)context;
+  const cserde_status status = cserde_reader_next(reader->source, out);
+  if (status != CSERDE_OK) return status;
+  if (out->kind == CSERDE_MAP_BEGIN || out->kind == CSERDE_ARRAY_BEGIN) {
+    if (reader->depth == SIZE_MAX) return CSERDE_SOURCE_ERROR;
+    ++reader->depth;
+    reader->key = 1;
+    return CSERDE_OK;
+  }
+  if (out->kind == CSERDE_MAP_END || out->kind == CSERDE_ARRAY_END) {
+    if (!reader->depth) return CSERDE_SOURCE_ERROR;
+    --reader->depth;
+    return CSERDE_OK;
+  }
+  if (reader->depth != 1u) return CSERDE_OK;
+  if (!reader->key) {
+    if (reader->boolean_value) orm_decode_boolean(out);
+    reader->key = 1;
+    return CSERDE_OK;
+  }
+  reader->key = 0;
+  reader->boolean_value = 0;
+  if (out->kind != CSERDE_STRING || out->value.slice.data == NULL)
+    return reader->projection ? CSERDE_SOURCE_ERROR : CSERDE_OK;
+  const cmeta_data_struct_shape *physical =
+      reader->projection ? reader->projection : reader->canonical;
+  for (size_t i = 0; i < physical->field_count; ++i) {
+    const cmeta_data_field_desc *field = &reader->canonical->fields[i];
+    if (!reader->projection && field->value->kind != CMETA_DATA_BOOL) continue;
+    const char *name = physical->fields[i].name;
+    if (strlen(name) == out->value.slice.size &&
+        memcmp(name, out->value.slice.data, out->value.slice.size) == 0) {
+      reader->boolean_value = field->value->kind == CMETA_DATA_BOOL;
+      if (reader->projection) {
+        out->value.slice.data = (const unsigned char *)field->name;
+        out->value.slice.size = strlen(field->name);
+        out->value.slice.lifetime = CSERDE_VIEW_STABLE;
+      }
+      return CSERDE_OK;
+    }
+  }
+  return reader->projection ? CSERDE_SOURCE_ERROR : CSERDE_OK;
+}
+
+static const cserde_reader_ops orm_projected_ops = {
+    sizeof(cserde_reader_ops), CSERDE_READER_OPS_ABI_VERSION, orm_projected_next};
+
+static int orm_projection_valid(const orm_row_publisher_config *config) {
+  const cmeta_data_desc *projection = config->projection;
+  if (projection == NULL) return 1;
+  if (config->message_plan == NULL || config->object_factory != NULL ||
+      config->row_shape->kind != CMETA_DATA_STRUCT ||
+      !cmeta_data_desc_valid(projection) || projection->kind != CMETA_DATA_STRUCT)
+    return 0;
+  const cmeta_data_struct_shape *from = projection->shape;
+  const cmeta_data_struct_shape *to = config->row_shape->shape;
+  if (!from || !to || from->field_count != to->field_count ||
+      from->field_count > CMETA_DATA_REFLECTION_MAX_FIELDS)
+    return 0;
+  for (size_t i = 0; i < from->field_count; ++i) {
+    const cmeta_data_field_desc *field = &from->fields[i];
+    if (!field->name || !field->name[0] || !to->fields[i].name ||
+        field->offset != to->fields[i].offset ||
+        !cmeta_data_desc_equal(field->value, to->fields[i].value))
+      return 0;
+    for (size_t j = 0; j < i; ++j)
+      if (strcmp(from->fields[j].name, field->name) == 0) return 0;
+  }
+  return 1;
+}
+
 static cflow_step orm_row_publisher_resume_admitted(
     void *state_, cflow_publish_context *ctx, void *out_value) {
   orm_row_publisher_state *state = (orm_row_publisher_state *)state_;
@@ -237,6 +341,18 @@ static cflow_step orm_row_publisher_resume_admitted(
                                    "driver returned an invalid cursor step");
   }
 
+  cserde_reader projected = {0};
+  cserde_reader *input = &reader;
+  orm_projected_reader labels = {
+      .source = &reader, .projection = state->projection,
+      .canonical = state->row_shape->shape};
+  if (state->projection || state->has_boolean) {
+    if (cserde_reader_init(&projected, &orm_projected_ops, &labels) != CSERDE_OK)
+      return orm_row_publisher_fail(
+          state, ORM_STATUS_INTERNAL_ERROR, "cannot initialize SQL projection");
+    input = &projected;
+  }
+
   if (state->object_mode) {
     cmeta_object_ref object = CMETA_OBJECT_REF_INIT;
     orm_error_t factory_error;
@@ -267,7 +383,7 @@ static cflow_step orm_row_publisher_resume_admitted(
     }
 
     bind_status = data_bind_message_plan_decode_object(
-        state->message_plan, &state->bind_options, &reader, &object,
+        state->message_plan, &state->bind_options, input, &object,
         state->object_state_provider, &diagnostic);
     cmeta_object_release(&object);
 
@@ -290,7 +406,7 @@ static cflow_step orm_row_publisher_resume_admitted(
     DataBindMessagePlanDiagnostic diagnostic =
         DATA_BIND_MESSAGE_PLAN_DIAGNOSTIC_INIT;
     bind_status = data_bind_message_plan_decode_native(
-        state->message_plan, &state->bind_options, &reader, out_value,
+        state->message_plan, &state->bind_options, input, out_value,
         state->row_shape->storage_type->size, &diagnostic);
     if (bind_status != DATA_BIND_OK) {
       char message[ORM_C_ERROR_MESSAGE_CAPACITY];
@@ -311,7 +427,7 @@ static cflow_step orm_row_publisher_resume_admitted(
         state->row_shape->storage_type->size, &bind_error);
     if (bind_status == DATA_BIND_OK)
       bind_status = data_bind_native_decode_bounded(
-          &state->bind_options, state->row_shape, &reader, out_value,
+          &state->bind_options, state->row_shape, input, out_value,
           state->row_shape->storage_type->size, state->max_buffer_bytes,
           &bind_error);
     if (bind_status != DATA_BIND_OK) {
@@ -535,6 +651,7 @@ static orm_status_t orm_row_publisher_prepare_object(
   state->object_factory = *config->object_factory;
   state->object_state_provider = config->object_state_provider;
   state->row_shape = config->row_shape;
+  state->has_boolean = orm_row_has_boolean(config->row_shape);
   state->output_type = config->object_factory->output_type;
   state->max_buffer_bytes = config->max_buffer_bytes;
   state->object_mode = 1;
@@ -568,6 +685,10 @@ orm_status_t orm_row_publisher_prepare(
                       "invalid DataBind source configuration");
     return ORM_STATUS_INVALID_ARGUMENT;
   }
+  if (!orm_projection_valid(config)) {
+    orm_row_set_error(error, ORM_STATUS_TYPE_ERROR, "invalid native message projection");
+    return ORM_STATUS_TYPE_ERROR;
+  }
   if (config->object_factory != NULL)
     return orm_row_publisher_prepare_object(config, out_prepared, error);
   if (config->message_plan != NULL) {
@@ -600,7 +721,10 @@ orm_status_t orm_row_publisher_prepare(
    * graph has no dynamic collections: unsupported kinds still fail preflight.
    * Tighten the whole-graph traversal count to the measured canonical graph. */
   options.max_items = SIZE_MAX;
-  options.max_owned_bytes = SIZE_MAX; /* Per-value bound is enforced at decode. */
+  /* MessagePlan charges the aggregate owned payload, as in object mode.
+   * Plain native decoding enforces the existing per-buffer limit instead. */
+  options.max_owned_bytes =
+      message_native != NULL ? config->max_buffer_bytes : SIZE_MAX;
   status = data_bind_native_probe_workspace_size(options.max_depth, &probe_bytes);
   if (status != DATA_BIND_OK) {
     orm_row_set_error(error, orm_row_status_to_orm(status), "row traversal size overflow");
@@ -659,6 +783,8 @@ orm_status_t orm_row_publisher_prepare(
   options.max_items = required.descriptor_nodes;
   state->bind_options = options;
   state->message_plan = config->message_plan;
+  state->projection = config->projection ? config->projection->shape : NULL;
+  state->has_boolean = orm_row_has_boolean(config->row_shape);
   state->max_buffer_bytes = config->max_buffer_bytes;
   state->row_shape = config->row_shape;
   state->output_type = config->row_shape->storage_type;

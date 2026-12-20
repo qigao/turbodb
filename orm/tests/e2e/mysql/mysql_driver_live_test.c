@@ -1,6 +1,7 @@
 #include "orm.h"
 #include <orm_runtime.h>
 #include "../../support/async_query.h"
+#include "../../support/guarded_update.h"
 
 #include <cmeta/struct.h>
 #include <core/clock.h>
@@ -184,7 +185,9 @@ static orm_connection_t *connect_database(
   options[4] = (orm_option_t){orm_view("database"), orm_view(database)};
   options[5] = (orm_option_t){orm_view("ca_file"), orm_view(ca_file)};
   options[6] = (orm_option_t){orm_view("server_name"), orm_view(server_name)};
-  options[7] = (orm_option_t){orm_view("timeout_ms"), orm_view("5000")};
+  /* The transport read timeout must outlive the delayed statement. Only
+   * the ORM deadline or explicit cancellation should stop the async job. */
+  options[7] = (orm_option_t){orm_view("timeout_ms"), orm_view("15000")};
   config.driver = orm_view("drivers/mysql");
   config.options = options;
   config.option_count = 8u;
@@ -1114,12 +1117,12 @@ static void live_async_wake(void *context) {
 
 static orm_status_t live_async_start(live_async_result *job,
     orm_connection_t *connection, const orm_async_config_t *config,
-    const char *sql, int64_t parameter, orm_error_t *error) {
+    const char *sql, orm_value_t parameter, orm_error_t *error) {
   orm_query_t *query = NULL;
   job->owner = sync_thread_current_token();
   orm_status_t status = orm_raw(connection, orm_view(sql), &query, error);
   if (status == ORM_STATUS_OK)
-    status = orm_query_bind(query, orm_i64(parameter), error);
+    status = orm_query_bind(query, parameter, error);
   if (status == ORM_STATUS_OK)
     status = orm_query_start_async_result(query, config, &job->operation, error);
   orm_query_release(query);
@@ -1199,44 +1202,49 @@ static bool live_async_drive(cflow_scheduler *scheduler,
   return true;
 }
 
-/* Observe the real server rather than treating initial TLS WAIT as proof
- * that the delayed statement has been dispatched. The fixture account owns
- * both sessions and can see its own PROCESSLIST entries without PROCESS. */
-static int live_async_server_waiting(orm_connection_t *observer,
-    const char *pattern, bool *waiting, orm_error_t *error) {
-  orm_query_t *query = NULL;
-  orm_result_t *result = NULL;
-  int64_t count = 0;
-  int failed = orm_raw(observer, orm_view(
-      "SELECT CAST(COUNT(*) AS SIGNED) AS n FROM information_schema.PROCESSLIST "
-      "WHERE ID<>CONNECTION_ID() AND STATE='User sleep' "
-      "AND INFO LIKE ?1"), &query, error) != ORM_STATUS_OK ||
-      orm_query_bind(query, orm_text(pattern), error) != ORM_STATUS_OK ||
-      orm_query_execute(query, &result, error) != ORM_STATUS_OK ||
-      orm_result_get_int64(result, 0u, 0u, &count, error) != ORM_STATUS_OK;
-  orm_result_destroy(result);
-  orm_query_destroy(query);
-  *waiting = count > 0;
-  return failed;
-}
+/* TLS setup for a synchronous observer would stall the owner driving the
+ * delayed query. Admit at most one probe alongside it on the same scheduler.
+ * The fixture account can see its own sessions without PROCESS privileges. */
+enum { LIVE_QUERY_MS = 5000, LIVE_SLEEP_SECONDS = 10, LIVE_PROBE_INTERVAL_MS = 25 };
 
 static int live_async_wait_for_server(live_async_result *job,
     orm_connection_t *observer, const char *pattern,
     cflow_scheduler *scheduler, orm_error_t *error) {
-  const uint64_t until = cflow_scheduler_now(scheduler) + 1000u;
-  uint64_t next_probe = cflow_scheduler_now(scheduler);
-  while (cflow_scheduler_now(scheduler) < until) {
+  const char *sql =
+      "SELECT CAST(COUNT(*) AS SIGNED) AS n FROM information_schema.PROCESSLIST "
+      "WHERE ID<>CONNECTION_ID() AND STATE='User sleep' "
+      "AND INFO LIKE ?1";
+  const orm_async_config_t config = {sizeof(config), scheduler, 1u, LIVE_QUERY_MS};
+  live_async_result probe = {0};
+  const uint64_t started = cflow_scheduler_now(scheduler);
+  uint64_t next_probe = started;
+  while (cflow_scheduler_now(scheduler) - started < LIVE_QUERY_MS) {
     if (live_async_progress(job, error) != ORM_STATUS_OK || job->done) break;
-    if (cflow_scheduler_now(scheduler) >= next_probe) {
-      bool waiting = false;
-      if (live_async_server_waiting(observer, pattern, &waiting, error)) break;
-      if (waiting) return 0;
-      next_probe = cflow_scheduler_now(scheduler) + 25u;
+    if (!probe.operation && cflow_scheduler_now(scheduler) >= next_probe &&
+        live_async_start(&probe, observer, &config, sql, orm_text(pattern), error) != ORM_STATUS_OK)
+      break;
+    if (probe.operation && live_async_progress(&probe, error) != ORM_STATUS_OK) break;
+    if (probe.done) {
+      orm_result_t *result = NULL;
+      int64_t count = 0;
+      orm_status_t status = live_async_close(&probe, &result, error);
+      if (status == ORM_STATUS_OK)
+        status = orm_result_get_int64(result, 0u, 0u, &count, error);
+      orm_result_destroy(result);
+      if (status != ORM_STATUS_OK) break;
+      if (count > 0) {
+        printf("MySQL server observed delayed SELECT after %llu ms\n",
+               (unsigned long long)(cflow_scheduler_now(scheduler) - started));
+        return 0;
+      }
+      next_probe = cflow_scheduler_now(scheduler) + LIVE_PROBE_INTERVAL_MS;
     }
-    if (!live_async_drive(scheduler, job, NULL)) break;
+    if (!live_async_drive(scheduler, job, &probe)) break;
   }
   fprintf(stderr, "MySQL server did not observe the dispatched delayed SELECT: %s\n",
           error->message);
+  if (probe.operation && live_async_close(&probe, NULL, error) != ORM_STATUS_OK)
+    fprintf(stderr, "MySQL observer cleanup failed: %s\n", error->message);
   return 1;
 }
 
@@ -1254,14 +1262,14 @@ static int qualify_async_materialized(orm_connection_t *a,
   const orm_async_config_t config = {sizeof(config), &scheduler, 1u, 10000u};
   stage = "delayed SELECT dispatch";
   if (live_async_start(&slow, a, &config,
-          "SELECT SLEEP(?1) AS turbodb_m3c_slow", 10, error) != ORM_STATUS_OK ||
+          "SELECT SLEEP(?1) AS turbodb_m3c_slow", orm_i64(LIVE_SLEEP_SECONDS), error) != ORM_STATUS_OK ||
       live_async_wait_for_server(&slow, b, "%turbodb_m3c_slow%", &scheduler, error))
     goto cleanup;
 
   stage = "independent prepared query while server is sleeping";
-  if (live_async_start(&fast, b, &config, sql, 1, error) != ORM_STATUS_OK)
+  if (live_async_start(&fast, b, &config, sql, orm_i64(1), error) != ORM_STATUS_OK)
     goto cleanup;
-  uint64_t until = cflow_scheduler_now(&scheduler) + 2000u;
+  uint64_t until = cflow_scheduler_now(&scheduler) + LIVE_QUERY_MS;
   while (cflow_scheduler_now(&scheduler) < until && !fast.done) {
     if (live_async_progress(&slow, error) != ORM_STATUS_OK || slow.done ||
         live_async_progress(&fast, error) != ORM_STATUS_OK ||
@@ -1287,13 +1295,11 @@ static int qualify_async_materialized(orm_connection_t *a,
   orm_result_destroy(result); result = NULL;
 
   stage = "cancel dispatched slow query and reuse logical connection";
-  bool still_waiting = false;
-  if (live_async_server_waiting(b, "%turbodb_m3c_slow%", &still_waiting, error) ||
-      !still_waiting ||
+  if (live_async_wait_for_server(&slow, b, "%turbodb_m3c_slow%", &scheduler, error) ||
       live_async_close(&slow, &result, error) != ORM_STATUS_OK || result != NULL ||
-      live_async_start(&fast, a, &config, sql, 0, error) != ORM_STATUS_OK)
+      live_async_start(&fast, a, &config, sql, orm_i64(0), error) != ORM_STATUS_OK)
     goto cleanup;
-  until = cflow_scheduler_now(&scheduler) + 2000u;
+  until = cflow_scheduler_now(&scheduler) + LIVE_QUERY_MS;
   while (cflow_scheduler_now(&scheduler) < until && !fast.done) {
     if (live_async_progress(&fast, error) != ORM_STATUS_OK ||
         !live_async_drive(&scheduler, &fast, NULL)) goto cleanup;
@@ -1340,16 +1346,18 @@ static int qualify_async_deadline(orm_connection_t *a,
   orm_result_t *result = NULL;
   int failed = 1;
   if (!live_async_owner_init(&executor, &scheduler)) return 1;
-  const orm_async_config_t config = {sizeof(config), &scheduler, 1u, 1500u};
+  /* Include the remote TLS handshake in the deadline, still strictly shorter
+   * than SLEEP so the operation must time out with no result. */
+  const orm_async_config_t config = {sizeof(config), &scheduler, 1u, LIVE_QUERY_MS};
   const uint64_t started = cflow_scheduler_now(&scheduler);
   if (live_async_start(&slow, a, &config,
-          "SELECT SLEEP(?1) AS turbodb_m3c_timeout", 10, error) != ORM_STATUS_OK ||
+          "SELECT SLEEP(?1) AS turbodb_m3c_timeout", orm_i64(LIVE_SLEEP_SECONDS), error) != ORM_STATUS_OK ||
       live_async_wait_for_server(&slow, b, "%turbodb_m3c_timeout%", &scheduler, error))
     goto cleanup;
 
   orm_status_t status = ORM_STATUS_OK;
-  const uint64_t until = cflow_scheduler_now(&scheduler) + 2000u;
-  while (cflow_scheduler_now(&scheduler) < until &&
+  const uint64_t until = config.timeout_ticks + 500u;
+  while (cflow_scheduler_now(&scheduler) - started < until &&
          status == ORM_STATUS_OK && !slow.done) {
     status = live_async_progress(&slow, error);
     if (status == ORM_STATUS_OK && !live_async_drive(&scheduler, &slow, NULL))
@@ -1535,6 +1543,12 @@ int main(void) {
        structured_read(connection_b, INT64_C(1), 141L, 1, &error) != 0))
     failed = 1;
 
+  const orm_key_part_t item_key = orm_key_part(orm_view("id"), orm_i64(1));
+  const orm_test_counter counter = {
+      orm_view("structured_items"), &item_key, 1, orm_view("s"), orm_view("note"), 41};
+  if (!failed && orm_test_guarded_update(connection_a, &counter, &error) != ORM_STATUS_OK)
+    failed = 1;
+
   if (!failed &&
       orm_transaction_begin(
           connection_a, ORM_ISOLATION_READ_COMMITTED,
@@ -1624,7 +1638,7 @@ int main(void) {
             error.message);
     failed = 1;
   }
-  if (read_driver_value(connection_b, 110L, &error) != 0)
+  if (!failed && read_driver_value(connection_b, 110L, &error) != 0)
     failed = 1;
 
 cleanup:

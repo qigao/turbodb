@@ -26,7 +26,7 @@ static void borrow(void) {
   check_true(view.context == &plan);
   check_not_null(view.metadata.data); check_not_null(view.values.data);
 }
-static const orm_driver_plan_metadata_ops_v1 *metadata(void) { return view.metadata.data; }
+static const orm_driver_plan_metadata_ops *metadata(void) { return view.metadata.data; }
 static const orm_driver_plan_value_ops_v1 *values(void) { return view.values.data; }
 static void bytes_equal(orm_driver_bytes_v1 bytes, const void *expected, size_t size) {
   check_equal(bytes.size, (uint64_t)size);
@@ -58,6 +58,88 @@ spec("driver read-only native plan views") {
   }
   after_each() { orm_plan_destroy(&plan); }
 
+  it("requires the aggregate metadata tail and returns typed HAVING operands") {
+    init(ORM_QUERY_SELECT);
+    REQUIRE_OK(orm_plan_group_by(&plan, orm_view("app.records.k"), &limits, &error));
+    check_equal(orm_driver_plan_borrow(&plan, &view, &error), ORM_STATUS_INVALID_STATE);
+    REQUIRE_OK(orm_plan_having(&plan, ORM_AGG_AVG, orm_view("app.records.x"),
+        ORM_COMPARE_GREATER_EQUAL, orm_f64(4.5), &limits, &error));
+    const orm_projection_t fields[] = {{orm_view("app.records.k"), orm_view("key")},
+                                      {{0}, orm_view("n")}};
+    const orm_aggregate_t functions[] = {ORM_AGG_NONE, ORM_AGG_COUNT_ALL};
+    REQUIRE_OK(orm_plan_project_aggregates(&plan, fields, functions, 2u, &limits, &error));
+    borrow();
+    check_equal(view.metadata.bytes, (uint32_t)sizeof(orm_driver_aggregate_ops));
+    orm_driver_select_meta prefix = {0};
+    prefix.meta.header = test_header(sizeof(prefix));
+    check_equal((metadata()->describe)(view.context, &prefix.meta, &error), ORM_STATUS_ABI_MISMATCH);
+    orm_driver_aggregate_meta info = {0};
+    info.selection.meta.header = test_header(sizeof(info));
+    REQUIRE_OK((metadata()->describe)(view.context, &info.selection.meta, &error));
+    check_equal(info.selection.meta.flags, ORM_DRIVER_PLAN_AGGREGATED | ORM_DRIVER_PLAN_ALIASED);
+    check_equal(info.group_count, UINT64_C(1));
+    check_equal(info.having_count, UINT64_C(1));
+    const orm_driver_aggregate_ops *ops = view.metadata.data;
+    orm_driver_bytes_v1 name;
+    REQUIRE_OK(ops->group_at(view.context, 0, &name, &error));
+    bytes_equal(name, "app.records.k", 13u);
+    REQUIRE_OK(metadata()->column_at(view.context, 1, &name, &error));
+    check_equal(name.size, UINT64_C(0));
+    orm_aggregate_t function;
+    REQUIRE_OK(ops->function_at(view.context, 1, &function, &error));
+    check_equal(function, ORM_AGG_COUNT_ALL);
+    check_equal(ops->function_at(view.context, 2, &function, &error), ORM_STATUS_OUT_OF_RANGE);
+    orm_driver_having term = {0};
+    term.predicate.header = test_header(sizeof(term));
+    REQUIRE_OK(ops->having_at(view.context, 0, &term, &error));
+    check_equal(term.function, ORM_AGG_AVG);
+    bytes_equal(term.predicate.column, "app.records.x", 13u);
+    check_equal(term.predicate.comparison, (uint32_t)ORM_COMPARE_GREATER_EQUAL);
+    check_true(term.predicate.value.data.real == 4.5);
+    check_equal(ops->having_at(view.context, 1, &term, &error), ORM_STATUS_OUT_OF_RANGE);
+    check_null(term.predicate.column.data);
+  }
+
+  it("requires full SELECT metadata and exposes aliases and ordered joins") {
+    init(ORM_QUERY_SELECT);
+    const orm_projection_t field = {orm_view("teams.id"), orm_view("teamId")};
+    REQUIRE_OK(orm_plan_project(&plan, &field, 1u, &limits, &error));
+    REQUIRE_OK(orm_plan_join(&plan, ORM_JOIN_INNER, orm_view("people"),
+                             orm_view("app.records.owner"), orm_view("id"), &limits, &error));
+    REQUIRE_OK(orm_plan_join(&plan, ORM_JOIN_LEFT, orm_view("teams"),
+                             orm_view("people.team"), orm_view("id"), &limits, &error));
+    borrow();
+    check_equal(view.metadata.bytes, (uint32_t)sizeof(orm_driver_select_metadata_ops));
+    const orm_driver_select_metadata_ops *ops = view.metadata.data;
+    orm_driver_plan_meta prefix;
+    INIT_DTO(prefix);
+    check_equal((metadata()->describe)(view.context, &prefix, &error), ORM_STATUS_ABI_MISMATCH);
+    orm_driver_select_meta full = {0};
+    full.meta.header = test_header(sizeof(full));
+    REQUIRE_OK((metadata()->describe)(view.context, &full.meta, &error));
+    check_equal(full.meta.flags, ORM_DRIVER_PLAN_ALIASED | ORM_DRIVER_PLAN_JOINED);
+    check_equal(full.join_count, UINT64_C(2));
+    orm_driver_bytes_v1 label;
+    REQUIRE_OK(ops->alias_at(view.context, 0, &label, &error));
+    bytes_equal(label, "teamId", 6u);
+    check_equal(ops->alias_at(view.context, 1, &label, &error), ORM_STATUS_OUT_OF_RANGE);
+    check_null(label.data);
+    orm_driver_join item;
+    INIT_DTO(item);
+    REQUIRE_OK(ops->join_at(view.context, 0, &item, &error));
+    check_equal(item.kind, ORM_JOIN_INNER);
+    bytes_equal(item.left, "app.records.owner", 17u);
+    REQUIRE_OK(ops->join_at(view.context, 1, &item, &error));
+    check_equal(item.kind, ORM_JOIN_LEFT);
+    bytes_equal(item.table, "teams", 5u);
+    bytes_equal(item.left, "people.team", 11u);
+    bytes_equal(item.right, "id", 2u);
+    check_equal(ops->join_at(view.context, 2, &item, &error), ORM_STATUS_OUT_OF_RANGE);
+    check_null(item.table.data);
+    item.header.struct_size--;
+    check_equal(ops->join_at(view.context, 0, &item, &error), ORM_STATUS_ABI_MISMATCH);
+  }
+
   it("rejects null borrow arguments and clears a stale view") {
     memset(&view, TEST_SENTINEL, sizeof(view));
     check_equal(orm_driver_plan_borrow(NULL, &view, &error), ORM_STATUS_INVALID_ARGUMENT);
@@ -73,7 +155,7 @@ spec("driver read-only native plan views") {
       ORM_DRIVER_PLAN_UPDATE, ORM_DRIVER_PLAN_DELETE, ORM_DRIVER_PLAN_RAW_SQL};
     for (size_t i = 0u; i < sizeof(kinds)/sizeof(kinds[0]); ++i) {
       init(kinds[i]); borrow();
-      orm_driver_plan_meta_v1 meta; INIT_DTO(meta);
+      orm_driver_plan_meta meta; INIT_DTO(meta);
       REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
       check_equal(meta.kind, expected[i]); check_equal(meta.column_count, UINT64_C(0));
       if (kinds[i] == ORM_QUERY_RAW) {
@@ -102,7 +184,7 @@ spec("driver read-only native plan views") {
     check_true(value.data.bytes.data == owned->bytes);
     REQUIRE_OK(values()->raw_parameter_at(view.context, 1u, &value, NULL));
     check_equal(value.data.uint, UINT64_MAX);
-    orm_driver_plan_meta_v1 meta; INIT_DTO(meta);
+    orm_driver_plan_meta meta; INIT_DTO(meta);
     REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
     check_equal(meta.raw_parameter_count, UINT64_C(2));
     bytes_equal(meta.raw_sql, "select ?2, ?1, ?2", sizeof("select ?2, ?1, ?2")-1u);
@@ -146,7 +228,7 @@ spec("driver read-only native plan views") {
   it("exposes ordered selected columns and select-all presence") {
     init(ORM_QUERY_SELECT);
     REQUIRE_OK(orm_plan_select_all(&plan, &error)); borrow();
-    orm_driver_plan_meta_v1 meta; INIT_DTO(meta);
+    orm_driver_plan_meta meta; INIT_DTO(meta);
     REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
     check_true((meta.flags & ORM_DRIVER_PLAN_SELECT_ALL) != 0u);
     /* End this test borrow before building a new frozen view. */
@@ -165,7 +247,7 @@ spec("driver read-only native plan views") {
     for (uint32_t flags = 0u; flags < 4u; ++flags) {
       plan.has_limit = (flags & 1u) != 0u; plan.has_offset = (flags & 2u) != 0u;
       plan.limit = flags == 0u ? UINT64_MAX : 0u; plan.offset = UINT64_MAX;
-      borrow(); orm_driver_plan_meta_v1 meta; INIT_DTO(meta);
+      borrow(); orm_driver_plan_meta meta; INIT_DTO(meta);
       REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
       check_equal(meta.flags & ORM_DRIVER_PLAN_HAS_LIMIT,
         plan.has_limit ? ORM_DRIVER_PLAN_HAS_LIMIT : 0u);
@@ -175,19 +257,33 @@ spec("driver read-only native plan views") {
       memset(&view, 0, sizeof(view));
     }
   }
-  it("maps absent ascending and descending ordering") {
+  it("reports the ordered keys and DISTINCT through the same indexed metadata table") {
     init(ORM_QUERY_SELECT); borrow();
-    orm_driver_ordering_v1 order; INIT_DTO(order);
-    REQUIRE_OK(metadata()->ordering(view.context, &order, &error)); check_equal(order.present, 0u);
+    orm_driver_ordering order; INIT_DTO(order);
+    orm_driver_plan_meta meta; INIT_DTO(meta);
+    REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
+    check_equal(meta.order_count, UINT64_C(0));
+    check_equal(metadata()->order_at(view.context, 0u, &order, &error), ORM_STATUS_OUT_OF_RANGE);
     check_equal(order.column.size, UINT64_C(0));
-    const orm_order_t directions[] = {ORM_ORDER_ASCENDING, ORM_ORDER_DESCENDING};
-    for (size_t i = 0u; i < sizeof(directions)/sizeof(directions[0]); ++i) {
-      memset(&view, 0, sizeof(view));
-      REQUIRE_OK(orm_plan_set_order(&plan, orm_view("id"), directions[i], &limits, &error)); borrow();
-      REQUIRE_OK(metadata()->ordering(view.context, &order, &error));
-      check_equal(order.present, 1u); check_equal(order.order, (uint32_t)directions[i]);
-      bytes_equal(order.column, "id", 2u);
-    }
+    REQUIRE_OK(orm_plan_distinct(&plan, &error));
+    REQUIRE_OK(orm_plan_set_order(&plan, orm_view("score"), ORM_ORDER_DESCENDING, &limits, &error));
+    REQUIRE_OK(orm_plan_then_by(&plan, orm_view("id"), ORM_ORDER_ASCENDING, &limits, &error));
+    REQUIRE_OK(orm_plan_add_column(&plan, orm_view("score"), &limits, &error));
+    check_equal(orm_driver_plan_borrow(&plan, &view, &error), ORM_STATUS_INVALID_ARGUMENT);
+    REQUIRE_OK(orm_plan_add_column(&plan, orm_view("id"), &limits, &error));
+    borrow();
+    REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
+    check_equal(meta.order_count, UINT64_C(2));
+    check_equal(meta.flags, ORM_DRIVER_PLAN_DISTINCT);
+    REQUIRE_OK(metadata()->order_at(view.context, 1u, &order, &error));
+    check_equal(order.order, (uint32_t)ORM_ORDER_ASCENDING);
+    bytes_equal(order.column, "id", 2u);
+    REQUIRE_OK(metadata()->order_at(view.context, 0u, &order, &error));
+    check_equal(order.order, (uint32_t)ORM_ORDER_DESCENDING);
+    bytes_equal(order.column, "score", 5u);
+    check_equal(metadata()->order_at(view.context, UINT64_MAX, &order, &error), ORM_STATUS_OUT_OF_RANGE);
+    order.header.struct_size--;
+    check_equal(metadata()->order_at(view.context, 0u, &order, &error), ORM_STATUS_ABI_MISMATCH);
   }
   it("maps assignment columns and nested values") {
     init(ORM_QUERY_UPDATE);
@@ -199,8 +295,46 @@ spec("driver read-only native plan views") {
     check_equal(assignment.value.header.struct_size, (uint32_t)sizeof(assignment.value));
     REQUIRE_OK(values()->assignment_at(view.context, 1u, &assignment, &error));
     check_equal(assignment.value.kind, (uint32_t)ORM_VALUE_NULL);
-    orm_driver_plan_meta_v1 meta; INIT_DTO(meta);
+    orm_driver_plan_meta meta; INIT_DTO(meta);
     REQUIRE_OK((metadata()->describe)(view.context, &meta, &error)); check_equal(meta.assignment_count, UINT64_C(2));
+  }
+  it("requires the operation tail on every assignment of an arithmetic UPDATE") {
+    init(ORM_QUERY_UPDATE);
+    REQUIRE_OK(orm_plan_add_assignment(&plan, orm_view("name"), orm_null(), &limits, &error));
+    REQUIRE_OK(orm_plan_adjust(&plan, orm_view("stock"), ORM_ASSIGN_SUBTRACT, orm_i64(3), &limits, &error));
+    borrow();
+    orm_driver_plan_meta meta; INIT_DTO(meta);
+    REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
+    check_equal(meta.flags, ORM_DRIVER_PLAN_ARITHMETIC);
+    orm_driver_assignment_v1 prefix; INIT_DTO(prefix);
+    for (uint64_t i = 0; i < 2; ++i) {
+      check_equal(values()->assignment_at(view.context, i, &prefix, &error), ORM_STATUS_ABI_MISMATCH);
+      orm_driver_adjustment dto = {0};
+      dto.assignment.header = test_header(sizeof(dto));
+      REQUIRE_OK(values()->assignment_at(view.context, i, &dto.assignment, &error));
+      check_equal(dto.operation, i ? ORM_ASSIGN_SUBTRACT : ORM_ASSIGN_SET);
+      check_equal(dto.reserved, 0u);
+      if (i) check_equal(dto.assignment.value.data.sint, INT64_C(3));
+    }
+  }
+  it("requires the grouping tail only for a grouped SELECT") {
+    init(ORM_QUERY_SELECT);
+    const orm_condition_t terms[] = {
+        {orm_view("id"), ORM_COMPARE_EQUAL, orm_i64(1), {0, 1, 0}},
+        {orm_view("id"), ORM_COMPARE_EQUAL, orm_i64(2), {1, 0, 1}}};
+    REQUIRE_OK(orm_plan_add_conditions(&plan, terms, 2, &limits, &error));
+    borrow();
+    orm_driver_plan_meta meta; INIT_DTO(meta);
+    REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
+    check_true((meta.flags & ORM_DRIVER_PLAN_GROUPED) != 0u);
+    orm_driver_predicate_v1 prefix; INIT_DTO(prefix);
+    check_equal(values()->predicate_at(view.context, 0, &prefix, &error), ORM_STATUS_ABI_MISMATCH);
+    orm_driver_grouped_predicate dto = {0};
+    dto.predicate.header = (orm_driver_header_v1){sizeof(dto), ORM_DRIVER_ABI_VERSION};
+    REQUIRE_OK(values()->predicate_at(view.context, 1, &dto.predicate, &error));
+    check_equal(dto.predicate.reserved, 0u);
+    check_equal(dto.group.join_or, 1u);
+    check_equal(dto.group.closes, 1u);
   }
   it("maps every comparison and nested predicate value") {
     const orm_compare_t comparisons[] = {ORM_COMPARE_EQUAL, ORM_COMPARE_NOT_EQUAL,
@@ -215,7 +349,7 @@ spec("driver read-only native plan views") {
       bytes_equal(predicate.column, "id", 2u); check_equal(predicate.comparison, (uint32_t)comparisons[i]);
       check_equal(predicate.reserved, 0u); check_equal(predicate.value.data.sint, INT64_C(-7));
     }
-    orm_driver_plan_meta_v1 meta; INIT_DTO(meta);
+    orm_driver_plan_meta meta; INIT_DTO(meta);
     REQUIRE_OK((metadata()->describe)(view.context, &meta, &error)); check_equal(meta.predicate_count, UINT64_C(8));
   }
   it("rejects exact-end and UINT64_MAX indices and clears every indexed output") {
@@ -239,16 +373,16 @@ spec("driver read-only native plan views") {
   }
   it("rejects null context or output for every accessor") {
     init(ORM_QUERY_SELECT); borrow();
-    orm_driver_plan_meta_v1 meta; INIT_DTO(meta);
-    orm_driver_ordering_v1 order; INIT_DTO(order);
+    orm_driver_plan_meta meta; INIT_DTO(meta);
+    orm_driver_ordering order; INIT_DTO(order);
     orm_driver_assignment_v1 assignment; INIT_DTO(assignment);
     orm_driver_predicate_v1 predicate; INIT_DTO(predicate);
     orm_driver_value_v1 value; INIT_DTO(value);
     orm_driver_bytes_v1 column = {0};
     check_equal((metadata()->describe)(NULL, &meta, &error), ORM_STATUS_INVALID_ARGUMENT);
     check_equal((metadata()->describe)(view.context, NULL, NULL), ORM_STATUS_INVALID_ARGUMENT);
-    check_equal(metadata()->ordering(NULL, &order, &error), ORM_STATUS_INVALID_ARGUMENT);
-    check_equal(metadata()->ordering(view.context, NULL, NULL), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(metadata()->order_at(NULL, 0u, &order, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(metadata()->order_at(view.context, 0u, NULL, NULL), ORM_STATUS_INVALID_ARGUMENT);
     check_equal(metadata()->column_at(NULL, 0u, &column, &error), ORM_STATUS_INVALID_ARGUMENT);
     check_equal(metadata()->column_at(view.context, 0u, NULL, NULL), ORM_STATUS_INVALID_ARGUMENT);
     check_equal(values()->assignment_at(NULL, 0u, &assignment, &error), ORM_STATUS_INVALID_ARGUMENT);
@@ -270,8 +404,8 @@ spec("driver read-only native plan views") {
       check_equal(values()->raw_parameter_at(view.context, 0u, &value, &error), expected);
       check_equal(memcmp(&value, &snapshot, sizeof(value)), 0);
     }
-    orm_driver_plan_meta_v1 meta; poison(&meta, sizeof(meta)); meta.header.abi_version++;
-    const orm_driver_plan_meta_v1 snapshot = meta;
+    orm_driver_plan_meta meta; poison(&meta, sizeof(meta)); meta.header.abi_version++;
+    const orm_driver_plan_meta snapshot = meta;
     check_equal((metadata()->describe)(view.context, &meta, &error), ORM_STATUS_ABI_MISMATCH);
     check_equal(memcmp(&meta, &snapshot, sizeof(meta)), 0);
   }
@@ -298,10 +432,10 @@ spec("driver read-only native plan views") {
     init(ORM_QUERY_SELECT);
     REQUIRE_OK(orm_plan_set_order(&plan, orm_view("id"), ORM_ORDER_ASCENDING, &limits, &error));
     REQUIRE_OK(orm_plan_add_predicate(&plan, orm_view("id"), ORM_COMPARE_EQUAL, orm_i64(1), &limits, &error));
-    plan.ordering.order = -1;
+    ((orm_ordering *)vec_at(&plan.order_by, 0u))->order = -1;
     orm_predicate *owned = vec_at(&plan.predicates, 0u); owned->comparison = -1;
-    borrow(); orm_driver_ordering_v1 order; poison(&order, sizeof(order));
-    check_equal(metadata()->ordering(view.context, &order, &error), ORM_STATUS_INVALID_ARGUMENT);
+    borrow(); orm_driver_ordering order; poison(&order, sizeof(order));
+    check_equal(metadata()->order_at(view.context, 0u, &order, &error), ORM_STATUS_INVALID_ARGUMENT);
     payload_zero(&order, sizeof(order));
     orm_driver_predicate_v1 predicate; poison(&predicate, sizeof(predicate));
     check_equal(values()->predicate_at(view.context, 0u, &predicate, &error), ORM_STATUS_INVALID_ARGUMENT);

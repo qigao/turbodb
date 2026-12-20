@@ -1,9 +1,16 @@
 #include "cursor.h"
+#include "orm_internal.h"
 
+#include <cmeta/data_reflect.h>
 #include <tinytest.h>
 
 #include <stdint.h>
 #include <string.h>
+
+typedef struct mysql_flag_row { bool v; } mysql_flag_row;
+cmeta_reflect_value(mysql_flag_row, "orm.test.MySQLFlag",
+    cmeta_data_field(bool, v, &cmeta_data_bool, &cmeta_type_bool)
+);
 
 typedef struct fake_source_t {
   const mysql_cursor_source_step_t *steps;
@@ -77,6 +84,73 @@ static void expect_single_sint_row(cserde_reader *reader, int64_t expected) {
 
 spec("drivers/mysql incremental Driver cursor") {
   (void)ttest_config__;
+
+  it("checks projected integer SUM decimals after the source plan is destroyed") {
+    const uint8_t first[] = {0, 0, 3, '-', '4', '2'};
+    const uint8_t overflow[] = "\0\0\x13" "9223372036854775808";
+    const mysql_cursor_source_step_t steps[] = {
+        {MYSQL_CURSOR_SOURCE_ROW, MYSQL_SESSION_OK, NULL, first, sizeof(first)},
+        {MYSQL_CURSOR_SOURCE_ROW, MYSQL_SESSION_OK, NULL, overflow, sizeof(overflow) - 1u}};
+    fake_source_t fake = {steps, 2u, 0u, 0u, 0u};
+    mysql_cursor_source_t source = {&fake_ops, &fake};
+    mysql_column_definition_t column = one_column();
+    column.type = MYSQL_FIELD_TYPE_NEWDECIMAL;
+    mysql_cursor_config_t config = default_config();
+    orm_query_plan plan;
+    orm_limits limits = {4u, 4u, 4u, 4u, 512u, 64u, 4u, 64u};
+    orm_error_t error;
+    orm_error_init(&error);
+    check_equal(orm_plan_init(&plan, ORM_QUERY_SELECT, orm_view("items"), &limits, &error), ORM_STATUS_OK);
+    const orm_projection_t field = {orm_view("items.amount"), orm_view("v")};
+    const orm_aggregate_t function = ORM_AGG_SUM_INT64;
+    check_equal(orm_plan_project_aggregates(&plan, &field, &function, 1, &limits, &error), ORM_STATUS_OK);
+    config.projection = &plan;
+    orm_row_cursor cursor = {0};
+    check_equal(mysql_cursor_start(&cursor, &source, &column, 1u, &config, &error), ORM_STATUS_OK);
+    orm_plan_destroy(&plan);
+    cserde_reader reader = {0};
+    orm_row_cursor_step step = cursor.ops->next(cursor.context, &reader);
+    check_equal(step.kind, ORM_ROW_CURSOR_ROW);
+    expect_single_sint_row(&reader, -42);
+    step = cursor.ops->next(cursor.context, &reader);
+    check_equal(step.kind, ORM_ROW_CURSOR_ERROR);
+    check_equal(step.status, ORM_STATUS_OUT_OF_RANGE);
+    cursor.ops->destroy(cursor.context);
+    check_equal(fake.destroy_count, 1u);
+  }
+
+  it("decodes signed and unsigned TINYINT rows through a Boolean publisher") {
+    const uint8_t on[] = {0, 0, 1}, off[] = {0, 0, 0}, invalid[] = {0, 0, 2};
+    const mysql_cursor_source_step_t steps[] = {
+        {MYSQL_CURSOR_SOURCE_ROW, MYSQL_SESSION_OK, NULL, on, sizeof(on)},
+        {MYSQL_CURSOR_SOURCE_ROW, MYSQL_SESSION_OK, NULL, off, sizeof(off)},
+        {MYSQL_CURSOR_SOURCE_ROW, MYSQL_SESSION_OK, NULL, invalid, sizeof(invalid)}};
+    const uint16_t flags[] = {0, MYSQL_COLUMN_FLAG_UNSIGNED};
+    for (size_t i = 0; i < sizeof(flags) / sizeof(flags[0]); ++i) {
+      fake_source_t fake = {steps, sizeof(steps) / sizeof(steps[0]), 0u, 0u, 0u};
+      mysql_cursor_source_t source = {&fake_ops, &fake};
+      mysql_column_definition_t column = one_column();
+      column.flags = flags[i];
+      mysql_cursor_config_t config = default_config();
+      orm_row_cursor cursor = {0};
+      orm_error_t error;
+      orm_error_init(&error);
+      check_equal(mysql_cursor_start(&cursor, &source, &column, 1u, &config, &error),
+                  ORM_STATUS_OK);
+      orm_row_publisher_config rows = ORM_ROW_PUBLISHER_CONFIG_INIT(
+          cmeta_reflected_data(mysql_flag_row), 1u, 1u, 64u, 1u);
+      cflow_publisher publisher = {0};
+      mysql_flag_row row = {0};
+      check_equal(orm_row_publisher_init(&publisher, &cursor, &rows, &error), ORM_STATUS_OK);
+      check_equal(cflow_publisher_resume(&publisher, NULL, &row).kind, CFLOW_STEP_VALUE);
+      check_true(row.v);
+      check_equal(cflow_publisher_resume(&publisher, NULL, &row).kind, CFLOW_STEP_VALUE);
+      check_false(row.v);
+      check_equal(cflow_publisher_resume(&publisher, NULL, &row).kind, CFLOW_STEP_ERROR);
+      cflow_publisher_destroy(&publisher);
+      check_equal(fake.destroy_count, 1u);
+    }
+  }
 
   it("moves source ownership and emits rows one at a time until DONE") {
     static const uint8_t row1[] = {0x00,0x00,0x01};

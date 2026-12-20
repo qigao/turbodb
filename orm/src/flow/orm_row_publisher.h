@@ -123,13 +123,14 @@ typedef struct orm_row_publisher_config {
    * through Publisher destruction. */
   const orm_object_row_factory_t *object_factory;
   const DataBindMessageObjectStateProvider *object_state_provider;
+  const cmeta_data_desc *projection;
 } orm_row_publisher_config;
 
 #define ORM_ROW_PUBLISHER_CONFIG_INIT(row_shape_, scratch_bytes_, max_depth_, \
                                      max_container_items_, max_buffer_bytes_) \
   { sizeof(orm_row_publisher_config), ORM_ROW_PUBLISHER_CONFIG_ABI_VERSION,     \
     (row_shape_), (scratch_bytes_), (max_depth_), (max_container_items_),       \
-    (max_buffer_bytes_), NULL, NULL, NULL }
+    (max_buffer_bytes_), NULL, NULL, NULL, NULL }
 
 /*
  * On success, moves cursor into out_publisher and clears cursor. On failure,

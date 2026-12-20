@@ -2,9 +2,12 @@
 
 **Typed and bounded database/storage infrastructure for the Salts ecosystem.**
 
-TurboDB provides C database components, C++ header-only wrappers, native-driver database tooling, Redis integrations, and typed ORM capabilities. It uses the released SaltsBase, CMeta, SaltsUtils, and CNet SDKs as its systems foundation while keeping storage semantics, drivers, durability behavior, and database-specific contracts owned by TurboDB.
+TurboDB's primary application API is C++17. Start with the [ORM guide](orm/readme.md#choosing-an-api)
+for typed queries, model mapping, transactions and sessions. The [C API](orm/readme.md#c-api)
+supports C applications and language bindings. The runtime and native drivers
+share a C ABI. TurboDB also provides database tools and Redis integrations.
 
-**Tags:** C11 · C++17 · database · storage · ORM · Redis · SQLite · PostgreSQL · durability · async-io
+**Tags:** C++17 · C11 · database · storage · ORM · Redis · SQLite · PostgreSQL · durability · async-io
 
 The root [Slate project](slate.json) selects the platform, toolchain and preset.
 SQLParser, drivers, ORM, Windows Studio and dbtools own their targets and tests in module manifests.
@@ -34,13 +37,13 @@ TurboDB is the **storage/data infrastructure layer**. It owns database-specific 
 
 | Area | Responsibility |
 | --- | --- |
-| ORM | Optional database-facing object/record mapping |
+| [C++ ORM](orm/readme.md) | Model mapping, typed queries, projections and tracked edits |
 | Redis | Redis-native primitives and durable/ordered adapter support |
 | sqlparser | MySQL/SQLite syntax parsing and AST |
 | SQLite | Native driver support and standalone schema application |
 | PostgreSQL | Native driver support and standalone schema application |
 | dbtools | Explicit standalone database tools |
-| C++ wrappers | Header-only convenience APIs over C components where applicable |
+| [C runtime and driver ABI](orm/readme.md#c-api) | Interoperability, resource lifetimes and driver dispatch |
 
 Each module declares its build targets, dependencies and tests in its Slate manifest.
 

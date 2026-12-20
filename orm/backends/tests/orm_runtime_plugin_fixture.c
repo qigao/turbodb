@@ -130,16 +130,16 @@ static orm_status_t ORM_DRIVER_CALL fixture_open_cursor(
   }
 
   if (plan->metadata.data == NULL ||
-      plan->metadata.bytes < sizeof(orm_driver_plan_metadata_ops_v1)) {
+      plan->metadata.bytes < sizeof(orm_driver_plan_metadata_ops)) {
     fixture_error(error, ORM_STATUS_ABI_MISMATCH);
     return ORM_STATUS_ABI_MISMATCH;
   }
-  orm_driver_plan_metadata_ops_v1 metadata;
+  orm_driver_plan_metadata_ops metadata;
   memcpy(&metadata, plan->metadata.data, sizeof(metadata));
-  orm_driver_plan_meta_v1 meta;
+  orm_driver_plan_meta meta;
   memset(&meta, 0, sizeof(meta));
   meta.header =
-      (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_plan_meta_v1);
+      (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_plan_meta);
   orm_status_t status =
       metadata.describe(plan->context, &meta, error);
   if (status != ORM_STATUS_OK) return status;
@@ -189,16 +189,16 @@ static orm_status_t ORM_DRIVER_CALL fixture_execute_command(
     return ORM_STATUS_INVALID_ARGUMENT;
   }
   if (plan->metadata.data == NULL ||
-      plan->metadata.bytes < sizeof(orm_driver_plan_metadata_ops_v1)) {
+      plan->metadata.bytes < sizeof(orm_driver_plan_metadata_ops)) {
     fixture_error(error, ORM_STATUS_ABI_MISMATCH);
     return ORM_STATUS_ABI_MISMATCH;
   }
-  orm_driver_plan_metadata_ops_v1 metadata;
+  orm_driver_plan_metadata_ops metadata;
   memcpy(&metadata, plan->metadata.data, sizeof(metadata));
-  orm_driver_plan_meta_v1 meta;
+  orm_driver_plan_meta meta;
   memset(&meta, 0, sizeof(meta));
   meta.header =
-      (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_plan_meta_v1);
+      (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_plan_meta);
   const orm_status_t status =
       metadata.describe(plan->context, &meta, error);
   if (status != ORM_STATUS_OK) return status;

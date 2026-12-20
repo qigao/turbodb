@@ -4,6 +4,7 @@
 #include "orm.h"
 #include <cflow/function_projection.h>
 #include <cflow/lower.h>
+#include <cstddef>
 #include <memory>
 #include <stdexcept>
 #include <utility>
@@ -75,28 +76,38 @@ public:
   flow &operator=(const flow &) = delete;
   flow(flow &&) noexcept = default;
   flow &operator=(flow &&) noexcept = default;
-  flow &filter(cflow_filter_callable predicate) {
+  flow &filter(cflow_filter_callable predicate) & {
     auto &s = state();
     check(cflow_graph_add(&s.surface, CFLOW_OP_FILTER, predicate.fn, nullptr));
     return *this;
   }
-  flow &map(cflow_map_callable transform) {
+  flow &map(cflow_map_callable transform) & {
     auto &s = state();
     check(cflow_graph_add(&s.surface, CFLOW_OP_MAP, transform.fn, nullptr));
     return *this;
   }
-  flow &take(std::size_t count) {
+  flow &take(std::size_t count) & {
     auto &s = state();
     check(cflow_graph_take(&s.surface, count));
     return *this;
   }
-  flow &filter(const cflow_function_typed_adapter_projection &predicate) {
+  flow &filter(const cflow_function_typed_adapter_projection &predicate) & {
     check(cflow_graph_add_function_typed_filter_projection(&state().surface, &predicate));
     return *this;
   }
-  flow &map(const cflow_function_typed_adapter_projection &transform) {
+  flow &map(const cflow_function_typed_adapter_projection &transform) & {
     check(cflow_graph_add_function_typed_adapter_projection(&state().surface, &transform));
     return *this;
+  }
+  // Move only the owner. CFlow keeps borrowing the same graph addresses.
+  flow filter(cflow_filter_callable predicate) && { return std::move(filter(predicate)); }
+  flow map(cflow_map_callable transform) && { return std::move(map(transform)); }
+  flow take(std::size_t count) && { return std::move(take(count)); }
+  flow filter(const cflow_function_typed_adapter_projection &predicate) && {
+    return std::move(filter(predicate));
+  }
+  flow map(const cflow_function_typed_adapter_projection &transform) && {
+    return std::move(map(transform));
   }
   [[nodiscard]] subscription subscribe(cflow_scheduler &scheduler,
                                         const cflow_subscriber &subscriber) {

@@ -775,6 +775,7 @@ static orm_status_t orm_mysql_open_impl(
       limits->max_columns,
       source_limits.max_metadata_bytes,
       source_limits.max_row_bytes);
+  cursor_config.projection = plan;
   status = mysql_cursor_start(
       out_cursor, &source, columns, column_count,
       &cursor_config, error);
@@ -905,9 +906,10 @@ static orm_status_t orm_mysql_backend_open_async(
     orm_mysql_async_input_release(input);
     return orm_mysql_session_status(native_status, &native_error, error);
   }
-  const mysql_cursor_config_t cursor_config = MYSQL_CURSOR_CONFIG_INIT(
+  mysql_cursor_config_t cursor_config = MYSQL_CURSOR_CONFIG_INIT(
       limits->max_result_rows, limits->max_result_bytes, limits->max_columns,
       source_limits.max_metadata_bytes, source_limits.max_row_bytes);
+  cursor_config.projection = plan;
   const mysql_cursor_async_owner owner = {input, orm_mysql_async_input_release};
   status = mysql_cursor_start_async(out, &source, &cursor_config, async_config, owner, error);
   if (status != ORM_STATUS_OK) {
@@ -1002,6 +1004,7 @@ static orm_status_t orm_mysql_transaction_open(
       limits->max_columns,
       source_limits.max_metadata_bytes,
       source_limits.max_row_bytes);
+  cursor_config.projection = plan;
   status = mysql_cursor_start(
       out_cursor, &source, columns, column_count,
       &cursor_config, error);

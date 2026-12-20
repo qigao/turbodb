@@ -6,6 +6,7 @@
 
 #include "tinytest.h"
 #include "../../support/async_query.h"
+#include "../../support/guarded_update.h"
 
 static orm_status_t orm_postgres_live_fail(orm_error_t *error,
                                            const char *message) {
@@ -216,6 +217,11 @@ static orm_status_t orm_postgres_live_run(const char *conninfo,
   query = NULL;
   if (status != ORM_STATUS_OK)
     goto cleanup;
+
+  const orm_test_counter counter = {
+      orm_view("turbodb_orm_live"), key, 3, orm_view("revision"), orm_view("display_name"), 1};
+  status = orm_test_guarded_update(connection, &counter, error);
+  if (status != ORM_STATUS_OK) goto cleanup;
 
   status = orm_postgres_live_insert(
       connection, NULL, "domain-a", "user-a", "group-a", "duplicate",

@@ -1,0 +1,66 @@
+schema Accounts [id(1), version(1), byte_order(little)];
+
+[db_table("accounts"),
+ db_unique_index(accounts_identity, tenant, code),
+ db_index(accounts_score, score),
+ db_check(positive_score, sqlite, "points >= 0"),
+ db_check(positive_score_pg, postgresql, "points >= 0")]
+message Account {
+    [db_column("account_id"), db_primary_key(1), db_generated(identity)] int32 id;
+    int32 tenant;
+    int32 code;
+    [db_column("points")] int32 score;
+}
+
+[db_table("entries"), db_foreign_key(owner, Account, account, id)]
+message Entry {
+    [db_primary_key(2)] int32 sequence;
+    [db_primary_key(1)] int32 account;
+}
+
+[db_table("attachments"), db_foreign_key(attachment_owner, Account, account, id),
+ db_foreign_key_on_delete(attachment_owner, cascade)]
+message Attachment {
+    int32 account;
+    [db_unique(1)] string label;
+    bytes payload;
+}
+
+[db_table(transfers),
+ db_foreign_key(payer, Account, sender, id),
+ db_foreign_key(payee, Account, recipient, id)]
+message Transfer {
+    int32 sender;
+    int32 recipient;
+}
+
+[db_table(receipts), db_foreign_key(original_entry, Entry, owner, account, number, sequence)]
+message Receipt {
+    [db_column("owner_id")] int32 owner;
+    [db_column("entry_no")] int32 number;
+    int32 amount;
+}
+
+[db_table(bookmarks), db_foreign_key(attachment_label, Attachment, name, label)]
+message Bookmark {
+    string name;
+}
+
+[db_table(binary_assets)]
+message BinaryAsset {
+    [db_primary_key(1)] bytes identifier;
+    int32 revision;
+}
+
+[db_table(binary_refs), db_foreign_key(asset_ref, BinaryAsset, asset, identifier)]
+message BinaryRef {
+    [db_primary_key(1)] int32 id;
+    bytes asset;
+}
+
+[db_table(account_links), db_foreign_key(by_code, Account, tenant, tenant, code, code)]
+message AccountLink {
+    [db_primary_key(1)] int32 id;
+    [db_column("owner_tenant")] int32 tenant;
+    [db_column("owner_code")] int32 code;
+}

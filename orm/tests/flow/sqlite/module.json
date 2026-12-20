@@ -1,5 +1,19 @@
 {
   "targets": {
+    "orm_checkout_example_test": {
+      "kind": "header_only",
+      "testOnly": true,
+      "when": { "native": true },
+      "runtimeDeps": ["orm_checkout_example", "turbodb_driver_sqlite", "dbtools"],
+      "test": {
+        "name": "orm_checkout",
+        "labels": ["local"],
+        "tool": "python",
+        "args": ["-B", "$moduledir/checkout_test.py", "${artifact:orm_checkout_example}",
+                 "${artifact:turbodb_driver_sqlite}", "${artifact:dbtools}",
+                 "$builddir/orm-checkout/checkout.sqlite.sql"]
+      }
+    },
     "orm_cpp_flow_test": {
       "kind": "executable",
       "testOnly": true,
@@ -51,19 +65,185 @@
         "native": true
       },
       "sources": {
-        "files": ["orm_public_ownership_cpp_test.cpp"]
+        "files": ["orm_public_ownership_cpp_test.cpp", "orm_cpp_model_test.cpp"]
       },
       "private": {
-        "deps": ["orm_c_test_static", "tinytest", "turbodb_types"],
-        "includeDirs": ["../../../include/orm"],
-        "defines": {
-          "ORM_C_STATIC": null,
-          "ORM_NATIVE_OWNER_CANDIDATE": null
-        }
+        "deps": ["orm_cpp", "tinytest"]
       },
+      "runtimeDeps": ["turbodb_driver_sqlite"],
       "test": {
         "name": "orm_public_ownership_cpp",
-        "labels": ["local"]
+        "labels": ["local"],
+        "tool": "test-with-plugins",
+        "args": ["$target", "ORM_SQLITE_PLUGIN", "${artifact:turbodb_driver_sqlite}", "--"]
+      }
+    },
+    "orm_cpp_schema_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "native": true },
+      "sources": { "files": ["orm_cpp_schema_test.cpp", "orm_cpp_accounts.cpp"] },
+      "private": {
+        "deps": ["orm_cpp", "tinytest"],
+        "includeDirs": ["$builddir/orm-schema"]
+      },
+      "variants": [
+        {
+          "when": { "driver": ["gcc", "clang", "llvm-mingw"] },
+          "preTasks": [
+            {
+              "name": "accounts_native",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/accounts.schema", "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-schema/accounts.data.h"],
+              "args": ["$moduledir/accounts.schema", "--lang", "c",
+                       "--output", "$builddir/orm-schema/accounts.data.h"]
+            },
+            {
+              "name": "accounts_ddl",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/accounts.schema", "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-schema/accounts.sqlite.sql"],
+              "args": ["$moduledir/accounts.schema", "--lang", "sqlite",
+                       "--output", "$builddir/orm-schema/accounts.sqlite.sql"]
+            },
+            {
+              "name": "accounts_mapping",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/accounts.schema", "$root/orm/schema/sqlite_model.mustache",
+                         "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-schema/accounts.orm.hpp"],
+              "args": ["$moduledir/accounts.schema", "--lang", "sqlite",
+                       "--template", "$root/orm/schema/sqlite_model.mustache",
+                       "--output", "$builddir/orm-schema/accounts.orm.hpp"]
+            }
+          ]
+        },
+        {
+          "when": { "driver": "msvc" },
+          "preTasks": [
+            {
+              "name": "accounts_native",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/accounts.schema", "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-schema/accounts.data.h"],
+              "args": ["$moduledir/accounts.schema", "--lang", "c",
+                       "--output", "$builddir/orm-schema/accounts.data.h"]
+            },
+            {
+              "name": "accounts_ddl",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/accounts.schema", "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-schema/accounts.sqlite.sql"],
+              "args": ["$moduledir/accounts.schema", "--lang", "sqlite",
+                       "--output", "$builddir/orm-schema/accounts.sqlite.sql"]
+            },
+            {
+              "name": "accounts_mapping",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/accounts.schema", "$root/orm/schema/sqlite_model.mustache",
+                         "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-schema/accounts.orm.hpp"],
+              "args": ["$moduledir/accounts.schema", "--lang", "sqlite",
+                       "--template", "$root/orm/schema/sqlite_model.mustache",
+                       "--output", "$builddir/orm-schema/accounts.orm.hpp"]
+            }
+          ]
+        }
+      ],
+      "runtimeDeps": ["turbodb_driver_sqlite", "dbtools"],
+      "test": {
+        "name": "orm_cpp_schema",
+        "labels": ["local"],
+        "tool": "python",
+        "args": ["$root/orm/tests/flow/sqlite/run_schema_test.py", "$target",
+                 "${artifact:turbodb_driver_sqlite}", "${artifact:dbtools}",
+                 "$builddir/orm-schema/accounts.sqlite.sql"]
+      }
+    },
+    "orm_cpp_message_test": {
+      "kind": "executable",
+      "testOnly": true,
+      "when": { "native": true },
+      "sources": { "files": ["orm_cpp_message_test.cpp", "$builddir/orm-message/settings.c"] },
+      "private": {
+        "deps": ["orm_cpp", "data_bind", "cserde", "cmeta_cstl", "tinytest"],
+        "includeDirs": ["$builddir/orm-message"]
+      },
+      "variants": [
+        {
+          "when": { "driver": ["gcc", "clang", "llvm-mingw"] },
+          "preTasks": [
+            {
+              "name": "settings_codec",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/settings.schema", "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-message/settings.h", "$builddir/orm-message/settings.c"],
+              "args": ["$moduledir/settings.schema", "--lang", "c",
+                       "--output", "$builddir/orm-message/settings.h",
+                       "--source-output", "$builddir/orm-message/settings.c"]
+            },
+            {
+              "name": "settings_ddl",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/settings.schema", "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-message/settings.sqlite.sql"],
+              "args": ["$moduledir/settings.schema", "--lang", "sqlite",
+                       "--output", "$builddir/orm-message/settings.sqlite.sql"]
+            },
+            {
+              "name": "settings_mapping",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/settings.schema", "$root/orm/schema/sqlite_model.mustache",
+                         "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-message/settings.orm.hpp"],
+              "args": ["$moduledir/settings.schema", "--lang", "sqlite",
+                       "--template", "$root/orm/schema/sqlite_model.mustache",
+                       "--output", "$builddir/orm-message/settings.orm.hpp"]
+            }
+          ]
+        },
+        {
+          "when": { "driver": "msvc" },
+          "preTasks": [
+            {
+              "name": "settings_codec",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/settings.schema", "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-message/settings.h", "$builddir/orm-message/settings.c"],
+              "args": ["$moduledir/settings.schema", "--lang", "c",
+                       "--output", "$builddir/orm-message/settings.h",
+                       "--source-output", "$builddir/orm-message/settings.c"]
+            },
+            {
+              "name": "settings_ddl",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/settings.schema", "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-message/settings.sqlite.sql"],
+              "args": ["$moduledir/settings.schema", "--lang", "sqlite",
+                       "--output", "$builddir/orm-message/settings.sqlite.sql"]
+            },
+            {
+              "name": "settings_mapping",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/settings.schema", "$root/orm/schema/sqlite_model.mustache",
+                         "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-message/settings.orm.hpp"],
+              "args": ["$moduledir/settings.schema", "--lang", "sqlite",
+                       "--template", "$root/orm/schema/sqlite_model.mustache",
+                       "--output", "$builddir/orm-message/settings.orm.hpp"]
+            }
+          ]
+        }
+      ],
+      "runtimeDeps": ["turbodb_driver_sqlite", "dbtools"],
+      "test": {
+        "name": "orm_cpp_message",
+        "labels": ["local"],
+        "tool": "python",
+        "args": ["$root/orm/tests/flow/sqlite/run_schema_test.py", "$target",
+                 "${artifact:turbodb_driver_sqlite}", "${artifact:dbtools}",
+                 "$builddir/orm-message/settings.sqlite.sql"]
       }
     },
     "orm_public_ownership_test": {

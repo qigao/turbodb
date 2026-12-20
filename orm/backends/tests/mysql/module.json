@@ -83,7 +83,9 @@
       },
       "private": {
         "deps": [
+          "orm_c_test_static",
           "turbodb_mysql",
+          "cmeta_cstl",
           "salts",
           "cmeta_cflow",
           "cserde",
@@ -92,11 +94,16 @@
         ],
         "includeDirs": [
           "../../../include/orm",
+          "../../../src/abi",
           "../../../src/flow",
           "../../mysql",
           "../../../../drivers/mysql",
           "../../../../drivers/mysql/wire"
-        ]
+        ],
+        "defines": {
+          "ORM_C_STATIC": null,
+          "ORM_NATIVE_OWNER_CANDIDATE": null
+        }
       },
       "variants": [
         {

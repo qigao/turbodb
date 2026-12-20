@@ -7,6 +7,7 @@
 #include <ctype.h>
 #include <errno.h>
 #include <limits.h>
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -28,7 +29,7 @@ typedef enum orm_sqlite_open_mode {
 
 typedef struct orm_sqlite_transaction_state {
   orm_sqlite_backend_state *owner;
-  int active;
+  int rollback_pending_ack;
 } orm_sqlite_transaction_state;
 
 static orm_status_t orm_sqlite_status(int code, orm_status_t fallback) {
@@ -111,6 +112,13 @@ static orm_status_t orm_sqlite_bind(sqlite3 *database,
                                 (sqlite3_int64)value->data.uint64_value);
       break;
     case ORM_VALUE_DOUBLE:
+      /* SQLite binds NaN as NULL. Only an explicit ORM_VALUE_NULL may
+       * change a parameter's storage class to NULL. */
+      if (isnan(value->data.double_value)) {
+        orm_error_set(error, ORM_STATUS_OUT_OF_RANGE,
+                      "SQLite cannot bind NaN as a floating-point value");
+        return ORM_STATUS_OUT_OF_RANGE;
+      }
       code = sqlite3_bind_double(statement, index, value->data.double_value);
       break;
     case ORM_VALUE_BOOLEAN:
@@ -228,7 +236,7 @@ static orm_status_t orm_sqlite_open_impl(
   orm_sqlite_cursor_config cursor_config;
   orm_status_t status;
   int columns;
-  if (!allow_transaction && state->transaction_active) {
+  if (!allow_transaction && state->transaction != NULL) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "use the SQLite transaction handle while active");
     return ORM_STATUS_INVALID_STATE;
@@ -264,7 +272,7 @@ static orm_status_t orm_sqlite_execute_impl(
   sqlite3_int64 after;
   orm_status_t status;
   int code;
-  if (!allow_transaction && state->transaction_active) {
+  if (!allow_transaction && state->transaction != NULL) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "use the SQLite transaction handle while active");
     return ORM_STATUS_INVALID_STATE;
@@ -357,13 +365,20 @@ static orm_status_t orm_sqlite_backend_execute(
                                  limits, 0, affected_rows, error);
 }
 
-static void orm_sqlite_transaction_sync(
-    orm_sqlite_transaction_state *transaction) {
-  if (transaction->active &&
-      sqlite3_get_autocommit(transaction->owner->database) != 0) {
-    transaction->active = 0;
-    transaction->owner->transaction_active = 0;
-  }
+/* A constraint or trigger can roll back the entire transaction during either
+ * a command or a cursor step. The hook must not call SQLite. Detach only the
+ * current handle and let its owner acknowledge the rollback exactly once. */
+static void orm_sqlite_on_rollback(void *context) {
+  orm_sqlite_backend_state *owner = context;
+  if (owner->transaction == NULL) return;
+  owner->transaction->rollback_pending_ack = 1;
+  owner->transaction = NULL;
+}
+
+static int orm_sqlite_transaction_active(
+    const orm_sqlite_transaction_state *transaction) {
+  return transaction != NULL && transaction->owner->transaction == transaction &&
+         !sqlite3_get_autocommit(transaction->owner->database);
 }
 
 static orm_status_t orm_sqlite_transaction_open(
@@ -371,7 +386,7 @@ static orm_status_t orm_sqlite_transaction_open(
     orm_row_cursor *out_cursor, orm_error_t *error) {
   orm_sqlite_transaction_state *transaction =
       (orm_sqlite_transaction_state *)context;
-  if (transaction == NULL || !transaction->active) {
+  if (!orm_sqlite_transaction_active(transaction)) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "SQLite transaction is no longer active");
     return ORM_STATUS_INVALID_STATE;
@@ -385,34 +400,28 @@ static orm_status_t orm_sqlite_transaction_execute(
     uint64_t *affected_rows, orm_error_t *error) {
   orm_sqlite_transaction_state *transaction =
       (orm_sqlite_transaction_state *)context;
-  orm_status_t status;
-  if (transaction == NULL || !transaction->active) {
+  if (!orm_sqlite_transaction_active(transaction)) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "SQLite transaction is no longer active");
     return ORM_STATUS_INVALID_STATE;
   }
-  status = orm_sqlite_execute_impl(transaction->owner, plan, limits, 1,
-                                   affected_rows, error);
-  if (status != ORM_STATUS_OK)
-    orm_sqlite_transaction_sync(transaction);
-  return status;
+  return orm_sqlite_execute_impl(transaction->owner, plan, limits, 1,
+                                 affected_rows, error);
 }
 
 static orm_status_t orm_sqlite_transaction_finish(
     orm_sqlite_transaction_state *transaction, const char *sql,
     orm_error_t *error) {
   orm_status_t status;
-  if (transaction == NULL || !transaction->active) {
+  if (!orm_sqlite_transaction_active(transaction)) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "SQLite transaction is no longer active");
     return ORM_STATUS_INVALID_STATE;
   }
   status = orm_sqlite_control(transaction->owner, sql, error);
   if (status == ORM_STATUS_OK) {
-    transaction->active = 0;
-    transaction->owner->transaction_active = 0;
-  } else {
-    orm_sqlite_transaction_sync(transaction);
+    transaction->owner->transaction = NULL;
+    transaction->rollback_pending_ack = 0;
   }
   return status;
 }
@@ -425,8 +434,14 @@ static orm_status_t orm_sqlite_transaction_commit(void *context,
 
 static orm_status_t orm_sqlite_transaction_rollback(void *context,
                                                     orm_error_t *error) {
-  return orm_sqlite_transaction_finish(
-      (orm_sqlite_transaction_state *)context, "rollback", error);
+  orm_sqlite_transaction_state *transaction = context;
+  if (transaction != NULL && transaction->rollback_pending_ack) {
+    /* A newer transaction may already hold this connection. */
+    transaction->rollback_pending_ack = 0;
+    orm_error_set(error, ORM_STATUS_OK, NULL);
+    return ORM_STATUS_OK;
+  }
+  return orm_sqlite_transaction_finish(transaction, "rollback", error);
 }
 
 static orm_status_t orm_sqlite_savepoint(
@@ -434,8 +449,7 @@ static orm_status_t orm_sqlite_savepoint(
     vstr name, orm_error_t *error) {
   char command[192];
   int length;
-  orm_status_t status;
-  if (transaction == NULL || !transaction->active) {
+  if (!orm_sqlite_transaction_active(transaction)) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "SQLite transaction is no longer active");
     return ORM_STATUS_INVALID_STATE;
@@ -452,10 +466,7 @@ static orm_status_t orm_sqlite_savepoint(
                   "SQLite savepoint command is too long");
     return ORM_STATUS_LIMIT_EXCEEDED;
   }
-  status = orm_sqlite_control(transaction->owner, command, error);
-  if (status != ORM_STATUS_OK)
-    orm_sqlite_transaction_sync(transaction);
-  return status;
+  return orm_sqlite_control(transaction->owner, command, error);
 }
 
 static orm_status_t orm_sqlite_transaction_savepoint(void *context,
@@ -483,11 +494,11 @@ static void orm_sqlite_transaction_destroy(void *context) {
       (orm_sqlite_transaction_state *)context;
   if (transaction == NULL)
     return;
-  if (transaction->active) {
+  if (transaction->owner->transaction == transaction) {
     orm_error_t ignored;
     orm_error_init(&ignored);
     (void)orm_sqlite_control(transaction->owner, "rollback", &ignored);
-    transaction->owner->transaction_active = 0;
+    transaction->owner->transaction = NULL;
   }
   free(transaction);
 }
@@ -522,7 +533,7 @@ static orm_status_t orm_sqlite_backend_begin(
     orm_error_set(error, ORM_STATUS_BUSY, orm_sqlite_async_busy_message);
     return ORM_STATUS_BUSY;
   }
-  if (state->transaction_active) {
+  if (state->transaction != NULL) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "SQLite connection already has an active transaction");
     return ORM_STATUS_INVALID_STATE;
@@ -541,8 +552,7 @@ static orm_status_t orm_sqlite_backend_begin(
     return ORM_STATUS_OUT_OF_MEMORY;
   }
   transaction->owner = state;
-  transaction->active = 1;
-  state->transaction_active = 1;
+  state->transaction = transaction;
   out_transaction->ops = &orm_sqlite_transaction_ops;
   out_transaction->context = transaction;
   orm_error_set(error, ORM_STATUS_OK, NULL);
@@ -732,6 +742,7 @@ orm_status_t orm_sqlite_backend_create(const orm_config_t *config,
         "SQLite value byte limit", error);
   if (status != ORM_STATUS_OK)
     goto cleanup;
+  sqlite3_rollback_hook(state->database, orm_sqlite_on_rollback, state);
   out_backend->ops = &orm_sqlite_backend_ops;
   out_backend->context = state;
   state = NULL;

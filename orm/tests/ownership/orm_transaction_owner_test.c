@@ -239,6 +239,18 @@ spec("real SQLite transaction Publisher ownership") {
     drop_publisher(&second);
     check_equal(rollback_calls, 1u); check_equal(destroy_calls, 1u);
   }
+  it("checks a full transaction without using a reference or an execution slot") {
+    transaction->owner.max_dependents = 1u;
+    open_command(&first);
+    check_equal(orm_transaction_check(transaction, connection, &error), ORM_STATUS_OK);
+    check_equal(transaction->owner.references, 1u);
+    check_equal(transaction->owner.dependents, 1u);
+    check_equal(orm_query_open_command_flow_in_transaction(query, transaction, &second, &error),
+                ORM_STATUS_LIMIT_EXCEEDED);
+    check_false(cflow_publisher_valid(&second));
+    drop_publisher(&first);
+    check_equal(orm_transaction_rollback(transaction, &error), ORM_STATUS_OK);
+  }
   it("rejects commit before native execution while an unconsumed Publisher exists") {
     open_command(&first);
     const orm_status_t status = orm_transaction_commit(transaction, &error);
@@ -530,8 +542,15 @@ spec("real SQLite transaction Publisher ownership") {
   }
   it("rejects a fresh query after an unknown commit even after transaction close") {
     orm_query_t *next = NULL;
+    check_equal(orm_connection_check(connection, NULL), ORM_STATUS_OK);
     lose_commit_response();
+    check_equal(orm_transaction_check(transaction, connection, &error), ORM_STATUS_INVALID_STATE);
+    check_contains(error.message, "uncertain commit");
     check_equal(orm_transaction_close(transaction, &error), ORM_STATUS_OK);
+    check_equal(orm_connection_check(connection, &error), ORM_STATUS_INVALID_STATE);
+    check_contains(error.message, "uncertain commit");
+    check_equal(commit_calls, 1u);
+    check_equal(rollback_calls, 0u);
     const orm_status_t status = orm_raw(connection, orm_view("select 1"), &next, &error);
     if (status == ORM_STATUS_OK) orm_query_destroy(next);
     check_equal(status, ORM_STATUS_INVALID_STATE);
@@ -582,6 +601,7 @@ spec("real SQLite transaction Publisher ownership") {
     observed_ops.commit = rejected_commit;
     check_equal(orm_transaction_commit(transaction, &error), ORM_STATUS_SQL_ERROR);
     check_equal(transaction->state, ORM_TRANSACTION_ACTIVE);
+    check_equal(orm_transaction_check(transaction, connection, &error), ORM_STATUS_OK);
     check_equal(orm_transaction_rollback(transaction, &error), ORM_STATUS_OK);
     check_equal(rollback_calls, 1u); check_equal(commit_calls, 1u);
   }

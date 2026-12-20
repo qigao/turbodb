@@ -1,5 +1,6 @@
 #include "orm_row_publisher.h"
 
+#include <cmeta/data_reflect.h>
 #include <cmeta/struct.h>
 #include <data_bind.h>
 #include <data_bind_message_plan.h>
@@ -14,6 +15,16 @@
 
 #define ORM_TEST_DATA_PREFIX_SIZE \
   (offsetof(cmeta_data_desc, shape) + sizeof(((cmeta_data_desc *)0)->shape))
+
+typedef struct orm_flow_flag {
+  bool enabled;
+  int id;
+} orm_flow_flag;
+
+cmeta_reflect_value(orm_flow_flag, "orm.test.FlowFlag",
+    cmeta_data_field(bool, enabled, &cmeta_data_bool, &cmeta_type_bool)
+    cmeta_field(int, id)
+);
 
 Struct(orm_flow_test_row,
     (int, id),
@@ -258,6 +269,7 @@ static void orm_flow_test_sink_done(void *context) {
 typedef struct orm_flow_dynamic_record {
   int64_t id;
   double score;
+  bool enabled;
 } orm_flow_dynamic_record;
 
 typedef struct orm_flow_dynamic_carrier {
@@ -285,21 +297,25 @@ static const cmeta_field_desc orm_flow_dynamic_layout_fields[] = {
     {"id", "int64_t", CMETA_FIELD_DYNAMIC_OFFSET, sizeof(int64_t),
      _Alignof(int64_t), &cmeta_type_int64, NULL},
     {"score", "double", CMETA_FIELD_DYNAMIC_OFFSET, sizeof(double),
-     _Alignof(double), &cmeta_type_double, NULL}
+     _Alignof(double), &cmeta_type_double, NULL},
+    {"enabled", "bool", CMETA_FIELD_DYNAMIC_OFFSET, sizeof(bool),
+     _Alignof(bool), &cmeta_type_bool, NULL}
 };
 static const cmeta_struct_desc orm_flow_dynamic_layout = {
     "DynamicRow", sizeof(orm_flow_dynamic_record),
     _Alignof(orm_flow_dynamic_record),
-    orm_flow_dynamic_layout_fields, 2u
+    orm_flow_dynamic_layout_fields, 3u
 };
 static const cmeta_data_field_desc orm_flow_dynamic_fields[] = {
     {"orm.test.DynamicRow.id", "id", CMETA_FIELD_DYNAMIC_OFFSET,
      &cmeta_data_int64},
     {"orm.test.DynamicRow.score", "score", CMETA_FIELD_DYNAMIC_OFFSET,
-     &cmeta_data_double}
+     &cmeta_data_double},
+    {"orm.test.DynamicRow.enabled", "enabled", CMETA_FIELD_DYNAMIC_OFFSET,
+     &cmeta_data_bool}
 };
 static const cmeta_data_struct_shape orm_flow_dynamic_shape = {
-    &orm_flow_dynamic_layout, orm_flow_dynamic_fields, 2u
+    &orm_flow_dynamic_layout, orm_flow_dynamic_fields, 3u
 };
 static const cmeta_data_desc orm_flow_dynamic_data = {
     .struct_size = sizeof(cmeta_data_desc),
@@ -334,6 +350,8 @@ static cmeta_status orm_flow_dynamic_read(
     *out_value = &record->id;
   else if (strcmp(field->name, "score") == 0)
     *out_value = &record->score;
+  else if (strcmp(field->name, "enabled") == 0)
+    *out_value = &record->enabled;
   else
     return CMETA_TRAIT_MISSING;
   return CMETA_OK;
@@ -349,6 +367,8 @@ static cmeta_status orm_flow_dynamic_assign(
     record->id = *(const int64_t *)value;
   else if (strcmp(field->name, "score") == 0)
     record->score = *(const double *)value;
+  else if (strcmp(field->name, "enabled") == 0)
+    record->enabled = *(const bool *)value;
   else
     return CMETA_TRAIT_MISSING;
   return CMETA_OK;
@@ -411,9 +431,9 @@ static void orm_flow_dynamic_destroy(void *context, void *value) {
 static DataBindMessagePlan *orm_flow_dynamic_plan(
     int validated, DataBind **out_codec) {
   static const char plain_schema[] =
-      "message DynamicRow { int64 id; double score; }";
+      "message DynamicRow { int64 id; double score; bool enabled; }";
   static const char validated_schema[] =
-      "message DynamicRow { @Min(10) int64 id; double score; }";
+      "message DynamicRow { @Min(10) int64 id; double score; bool enabled; }";
   const char *schema = validated ? validated_schema : plain_schema;
   const size_t schema_len =
       validated ? sizeof(validated_schema) - 1u : sizeof(plain_schema) - 1u;
@@ -440,6 +460,7 @@ spec("ORM DataBind CFlow publisher") {
   it("decodes one provider-backed object into a caller-defined carrier") {
     static const unsigned char id_name[] = "id";
     static const unsigned char score_name[] = "score";
+    static const unsigned char enabled[] = "enabled";
     const cserde_token tokens[] = {
         {.kind = CSERDE_MAP_BEGIN},
         {.kind = CSERDE_STRING,
@@ -449,6 +470,9 @@ spec("ORM DataBind CFlow publisher") {
          .value.slice = {score_name, sizeof(score_name) - 1u,
                          CSERDE_VIEW_STABLE}},
         {.kind = CSERDE_FLOAT, .value.floating = 2.5},
+        {.kind = CSERDE_STRING,
+         .value.slice = {enabled, sizeof(enabled) - 1u, CSERDE_VIEW_STABLE}},
+        {.kind = CSERDE_SINT, .value.sint = 1},
         {.kind = CSERDE_MAP_END}};
     orm_flow_test_cursor_state cursor_state = {
         .reader_state = {tokens, sizeof(tokens) / sizeof(tokens[0]), 0u},
@@ -493,6 +517,7 @@ spec("ORM DataBind CFlow publisher") {
     if (output.record) {
       check_equal(output.record->id, INT64_C(7));
       check_true(output.record->score == 2.5);
+      check_true(output.record->enabled);
     }
 
     orm_flow_dynamic_destroy(&factory_state, &output);
@@ -506,6 +531,7 @@ spec("ORM DataBind CFlow publisher") {
   it("destroys object staging when DataBind validation rejects a row") {
     static const unsigned char id_name[] = "id";
     static const unsigned char score_name[] = "score";
+    static const unsigned char enabled[] = "enabled";
     const cserde_token tokens[] = {
         {.kind = CSERDE_MAP_BEGIN},
         {.kind = CSERDE_STRING,
@@ -515,6 +541,9 @@ spec("ORM DataBind CFlow publisher") {
          .value.slice = {score_name, sizeof(score_name) - 1u,
                          CSERDE_VIEW_STABLE}},
         {.kind = CSERDE_FLOAT, .value.floating = 2.5},
+        {.kind = CSERDE_STRING,
+         .value.slice = {enabled, sizeof(enabled) - 1u, CSERDE_VIEW_STABLE}},
+        {.kind = CSERDE_SINT, .value.sint = 0},
         {.kind = CSERDE_MAP_END}};
     orm_flow_test_cursor_state cursor_state = {
         .reader_state = {tokens, sizeof(tokens) / sizeof(tokens[0]), 0u},
@@ -783,6 +812,54 @@ spec("ORM DataBind CFlow publisher") {
     cflow_publisher_destroy(&source);
     check_equal(state.cancel_count, (size_t)0u);
     check_equal(state.destroy_count, (size_t)1u);
+  }
+
+  it("accepts native and unsigned Boolean tokens only for the matching field") {
+    const struct {
+      cserde_token token;
+      cflow_step_kind step;
+      bool expected;
+    } cases[] = {
+        {{.kind = CSERDE_BOOL, .value.boolean = true}, CFLOW_STEP_VALUE_AND_DONE, true},
+        {{.kind = CSERDE_BOOL, .value.boolean = false}, CFLOW_STEP_VALUE_AND_DONE, false},
+        {{.kind = CSERDE_UINT, .value.uint = 1u}, CFLOW_STEP_VALUE_AND_DONE, true},
+        {{.kind = CSERDE_UINT, .value.uint = 0u}, CFLOW_STEP_VALUE_AND_DONE, false},
+        {{.kind = CSERDE_UINT, .value.uint = 2u}, CFLOW_STEP_ERROR, false},
+        {{.kind = CSERDE_UINT, .value.uint = UINT64_MAX}, CFLOW_STEP_ERROR, false}};
+    static const unsigned char enabled[] = "enabled", id[] = "id";
+    for (size_t i = 0; i < sizeof(cases) / sizeof(cases[0]); ++i) {
+      const cserde_token tokens[] = {
+          {.kind = CSERDE_MAP_BEGIN},
+          {.kind = CSERDE_STRING,
+           .value.slice = {enabled, sizeof(enabled) - 1u, CSERDE_VIEW_STABLE}},
+          cases[i].token,
+          {.kind = CSERDE_STRING,
+           .value.slice = {id, sizeof(id) - 1u, CSERDE_VIEW_STABLE}},
+          {.kind = CSERDE_UINT, .value.uint = 1u},
+          {.kind = CSERDE_MAP_END}};
+      orm_flow_test_cursor_state state = {
+          .reader_state = {tokens, sizeof(tokens) / sizeof(tokens[0]), 0u},
+          .next_kind = ORM_ROW_CURSOR_ROW_AND_DONE};
+      orm_row_cursor cursor = {.ops = &orm_flow_test_cursor_ops, .context = &state};
+      orm_row_publisher_config config = ORM_ROW_PUBLISHER_CONFIG_INIT(
+          cmeta_reflected_data(orm_flow_flag), 1u, 1u, 64u, 1u);
+      orm_error_t error;
+      cflow_publisher source = {0};
+      orm_flow_flag row = {0};
+      orm_error_init(&error);
+      check_equal(orm_row_publisher_init(&source, &cursor, &config, &error),
+                  ORM_STATUS_OK);
+      const cflow_step step = cflow_publisher_resume(&source, NULL, &row);
+      check_equal(step.kind, cases[i].step);
+      if (step.kind == CFLOW_STEP_VALUE_AND_DONE) {
+        check_equal(row.enabled, cases[i].expected);
+        check_equal(row.id, 1);
+      } else if (step.kind == CFLOW_STEP_ERROR) {
+        check_contains(step.error, "enabled");
+      }
+      cflow_publisher_destroy(&source);
+      check_equal(state.destroy_count, (size_t)1u);
+    }
   }
 
   it("rejects WAIT without a waitable and cancels the cursor") {

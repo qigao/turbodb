@@ -1,5 +1,6 @@
 #include "orm_driver_backend_bridge.h"
 
+#include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -7,7 +8,9 @@
 #define BRIDGE_HEADER(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
 #define BRIDGE_KNOWN_FLAGS \
   (ORM_DRIVER_PLAN_SELECT_ALL | ORM_DRIVER_PLAN_HAS_LIMIT | \
-   ORM_DRIVER_PLAN_HAS_OFFSET)
+   ORM_DRIVER_PLAN_HAS_OFFSET | ORM_DRIVER_PLAN_GROUPED | \
+   ORM_DRIVER_PLAN_ALIASED | ORM_DRIVER_PLAN_JOINED | ORM_DRIVER_PLAN_AGGREGATED | \
+   ORM_DRIVER_PLAN_DISTINCT | ORM_DRIVER_PLAN_ARITHMETIC)
 
 static orm_status_t bridge_result(orm_error_t *error, orm_status_t status,
                                   const char *message) {
@@ -87,37 +90,6 @@ static orm_status_t bridge_limits(const orm_driver_limits_v1 *input,
   return ORM_STATUS_OK;
 }
 
-static int bridge_identifier_start(unsigned char value) {
-  return (value >= (unsigned char)'a' && value <= (unsigned char)'z') ||
-         (value >= (unsigned char)'A' && value <= (unsigned char)'Z') ||
-         value == (unsigned char)'_';
-}
-
-static int bridge_identifier(orm_driver_bytes_v1 value, size_t max_bytes,
-                             int qualified) {
-  size_t segment = 0u;
-  if (value.size == 0u || value.size > (uint64_t)max_bytes ||
-      value.size > (uint64_t)SIZE_MAX || value.data == NULL)
-    return 0;
-  const unsigned char *bytes = (const unsigned char *)value.data;
-  for (size_t i = 0u; i < (size_t)value.size; ++i) {
-    const unsigned char next = bytes[i];
-    if (qualified && next == (unsigned char)'.') {
-      if (segment == 0u) return 0;
-      segment = 0u;
-      continue;
-    }
-    const int alpha = bridge_identifier_start(next);
-    if ((segment == 0u && !alpha) ||
-        (segment != 0u && !alpha &&
-         !(next >= (unsigned char)'0' && next <= (unsigned char)'9')))
-      return 0;
-    ++segment;
-    if (segment > 63u) return 0;
-  }
-  return segment != 0u;
-}
-
 static orm_status_t bridge_copy_bytes(orm_driver_bytes_v1 input,
                                       size_t max_bytes, int reject_nul,
                                       tstr *out, orm_error_t *error,
@@ -143,7 +115,9 @@ static orm_status_t bridge_copy_identifier(orm_driver_bytes_v1 input,
                                            size_t max_bytes, int qualified,
                                            tstr *out, orm_error_t *error,
                                            const char *role) {
-  if (!bridge_identifier(input, max_bytes, qualified))
+  if (input.size > max_bytes ||
+      orm_identifier_status((orm_string_view_t){input.data, (size_t)input.size},
+                            qualified) != ORM_STATUS_OK)
     return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, role);
   return bridge_copy_bytes(input, max_bytes, 1, out, error, role);
 }
@@ -152,6 +126,14 @@ static void bridge_owned_value_destroy(orm_owned_value *value) {
   if (value == NULL) return;
   tstr_freep(&value->bytes);
   memset(value, 0, sizeof(*value));
+}
+
+static orm_status_t bridge_expression(orm_aggregate_t function, orm_driver_bytes_v1 column,
+    size_t max_bytes, tstr *out, orm_error_t *error) {
+  if (!orm_expression_valid(function, column.size))
+    return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "invalid Driver aggregate");
+  if (function == ORM_AGG_COUNT_ALL) return ORM_STATUS_OK;
+  return bridge_copy_identifier(column, max_bytes, 1, out, error, "invalid Driver expression");
 }
 
 static orm_status_t bridge_value(const orm_driver_value_v1 *input,
@@ -224,10 +206,7 @@ static orm_status_t bridge_vec_status(stl_status status, orm_error_t *error,
 
 void orm_driver_backend_plan_destroy(orm_query_plan *plan) {
   if (plan == NULL) return;
-  for (size_t i = 0u; i < vec_size(&plan->columns); ++i) {
-    tstr *value = (tstr *)vec_at(&plan->columns, i);
-    if (value != NULL) tstr_freep(value);
-  }
+  orm_select_storage_destroy(plan);
   for (size_t i = 0u; i < vec_size(&plan->assignments); ++i) {
     orm_assignment *value = (orm_assignment *)vec_at(&plan->assignments, i);
     if (value != NULL) {
@@ -245,11 +224,9 @@ void orm_driver_backend_plan_destroy(orm_query_plan *plan) {
   for (size_t i = 0u; i < vec_size(&plan->raw_parameters); ++i)
     bridge_owned_value_destroy(
         (orm_owned_value *)vec_at(&plan->raw_parameters, i));
-  vec_destroy(&plan->columns);
   vec_destroy(&plan->assignments);
   vec_destroy(&plan->predicates);
   vec_destroy(&plan->raw_parameters);
-  tstr_freep(&plan->ordering.column);
   tstr_freep(&plan->table);
   tstr_freep(&plan->raw_sql);
   memset(plan, 0, sizeof(*plan));
@@ -259,8 +236,16 @@ static orm_status_t bridge_init_plan(orm_query_plan *plan,
                                      const orm_limits *limits,
                                      orm_error_t *error) {
   memset(plan, 0, sizeof(*plan));
-  if (vec_init_bytes(&plan->columns, sizeof(tstr), _Alignof(tstr),
+  if (vec_init_bytes(&plan->columns, sizeof(orm_select_column), _Alignof(orm_select_column),
                      limits->max_columns) != STL_OK ||
+      vec_init_bytes(&plan->joins, sizeof(orm_join), _Alignof(orm_join),
+                     limits->max_predicates) != STL_OK ||
+      vec_init_bytes(&plan->group_by, sizeof(tstr), _Alignof(tstr),
+                     limits->max_columns) != STL_OK ||
+      vec_init_bytes(&plan->order_by, sizeof(orm_ordering), _Alignof(orm_ordering),
+                     limits->max_columns) != STL_OK ||
+      vec_init_bytes(&plan->having, sizeof(orm_predicate), _Alignof(orm_predicate),
+                     limits->max_predicates) != STL_OK ||
       vec_init_bytes(&plan->assignments, sizeof(orm_assignment),
                      _Alignof(orm_assignment),
                      limits->max_assignments) != STL_OK ||
@@ -285,13 +270,13 @@ static orm_status_t bridge_validate_table(
     return bridge_result(error, ORM_STATUS_ABI_MISMATCH, role);
   orm_driver_header_v1 header;
   memcpy(&header, table.data, sizeof(header));
-  if (!bridge_header_valid(&header, known_bytes))
+  if (!bridge_header_valid(&header, known_bytes) || header.struct_size > table.bytes)
     return bridge_result(error, ORM_STATUS_ABI_MISMATCH, role);
   memcpy(out_ops, table.data, known_bytes);
   return ORM_STATUS_OK;
 }
 
-static orm_status_t bridge_validate_shape(const orm_driver_plan_meta_v1 *meta,
+static orm_status_t bridge_validate_shape(const orm_driver_plan_meta *meta,
                                           const orm_limits *limits,
                                           orm_error_t *error) {
   if (!bridge_header_valid(&meta->header, sizeof(*meta)) ||
@@ -303,9 +288,18 @@ static orm_status_t bridge_validate_shape(const orm_driver_plan_meta_v1 *meta,
     return bridge_result(error, ORM_STATUS_ABI_MISMATCH,
                          "invalid Driver plan metadata");
 
+  if (meta->order_count && meta->kind != ORM_DRIVER_PLAN_SELECT)
+    return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "ordering requires a Driver SELECT");
+  if (meta->order_count > limits->max_columns)
+    return bridge_result(error, ORM_STATUS_LIMIT_EXCEEDED, "too many Driver order columns");
+
   switch (meta->kind) {
     case ORM_DRIVER_PLAN_SELECT:
-      if (meta->assignment_count != 0u || meta->raw_parameter_count != 0u ||
+      if ((meta->flags & ORM_DRIVER_PLAN_ARITHMETIC) ||
+          meta->assignment_count != 0u || meta->raw_parameter_count != 0u ||
+          ((meta->flags & ORM_DRIVER_PLAN_ALIASED) != 0u && meta->column_count == 0u) ||
+          ((meta->flags & ORM_DRIVER_PLAN_AGGREGATED) && !(meta->flags & ORM_DRIVER_PLAN_ALIASED)) ||
+          ((meta->flags & ORM_DRIVER_PLAN_GROUPED) != 0u && meta->predicate_count < 2u) ||
           ((meta->flags & ORM_DRIVER_PLAN_SELECT_ALL) != 0u &&
            meta->column_count != 0u))
         return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT,
@@ -320,7 +314,7 @@ static orm_status_t bridge_validate_shape(const orm_driver_plan_meta_v1 *meta,
       break;
     case ORM_DRIVER_PLAN_UPDATE:
       if (meta->column_count != 0u || meta->raw_parameter_count != 0u ||
-          (meta->flags & BRIDGE_KNOWN_FLAGS) != 0u)
+          (meta->flags & ~ORM_DRIVER_PLAN_ARITHMETIC) != 0u)
         return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT,
                              "invalid UPDATE Driver plan shape");
       break;
@@ -350,20 +344,17 @@ orm_status_t orm_driver_backend_plan_materialize(
     const orm_driver_limits_v1 *driver_limits,
     orm_query_plan *out_plan,
     orm_error_t *error) {
-  orm_driver_plan_metadata_ops_v1 metadata;
+  orm_driver_plan_metadata_ops metadata;
   orm_driver_plan_value_ops_v1 values;
-  orm_driver_plan_meta_v1 meta;
-  orm_driver_ordering_v1 ordering;
+  orm_driver_aggregate_meta details = {0};
+  orm_driver_select_meta *description = &details.selection;
+  orm_driver_aggregate_ops aggregate_ops = {0};
+  orm_driver_select_metadata_ops *select_ops = &aggregate_ops.selection;
   orm_limits limits;
   orm_status_t status;
 
   memset(&metadata, 0, sizeof(metadata));
   memset(&values, 0, sizeof(values));
-  memset(&meta, 0, sizeof(meta));
-  meta.header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_plan_meta_v1);
-  memset(&ordering, 0, sizeof(ordering));
-  ordering.header =
-      (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_ordering_v1);
 
   if (out_plan != NULL) memset(out_plan, 0, sizeof(*out_plan));
   if (view == NULL || driver_limits == NULL || out_plan == NULL ||
@@ -383,12 +374,48 @@ orm_status_t orm_driver_backend_plan_materialize(
   if (status != ORM_STATUS_OK)
     return status;
 
-  status = metadata.describe(view->context, &meta, error);
+  if (!metadata.describe)
+    return bridge_result(error, ORM_STATUS_ABI_MISMATCH, "missing Driver metadata accessor");
+  const bool extended = metadata.header.struct_size >= sizeof(*select_ops);
+  const bool full = metadata.header.struct_size >= sizeof(aggregate_ops);
+  description->meta.header = (orm_driver_header_v1){
+      full ? sizeof(details) : extended ? sizeof(*description) : sizeof(description->meta),
+      ORM_DRIVER_ABI_VERSION};
+  status = metadata.describe(view->context, &description->meta, error);
   if (status != ORM_STATUS_OK)
     return status;
+  const orm_driver_plan_meta meta = description->meta;
   status = bridge_validate_shape(&meta, &limits, error);
   if (status != ORM_STATUS_OK)
     return status;
+  if ((meta.column_count && !metadata.column_at) ||
+      (meta.order_count && !metadata.order_at) ||
+      (meta.assignment_count && !values.assignment_at) ||
+      (meta.predicate_count && !values.predicate_at) ||
+      (meta.raw_parameter_count && !values.raw_parameter_at))
+    return bridge_result(error, ORM_STATUS_ABI_MISMATCH, "missing Driver plan accessor");
+  const bool aliased = (meta.flags & ORM_DRIVER_PLAN_ALIASED) != 0u;
+  const bool joined = (meta.flags & ORM_DRIVER_PLAN_JOINED) != 0u;
+  const bool aggregated = (meta.flags & ORM_DRIVER_PLAN_AGGREGATED) != 0u;
+  if (aliased || joined) {
+    if (!extended || !bridge_header_valid(&meta.header, sizeof(*description)))
+      return bridge_result(error, ORM_STATUS_ABI_MISMATCH, "missing SELECT metadata");
+    memcpy(&aggregate_ops, view->metadata.data, full ? sizeof(aggregate_ops) : sizeof(*select_ops));
+    if ((aliased && !select_ops->alias_at) || (joined && !select_ops->join_at))
+      return bridge_result(error, ORM_STATUS_ABI_MISMATCH, "missing SELECT accessor");
+  }
+  if (aggregated && (!full || !bridge_header_valid(&meta.header, sizeof(details)) ||
+      !aggregate_ops.function_at || (details.group_count && !aggregate_ops.group_at) ||
+      (details.having_count && !aggregate_ops.having_at)))
+    return bridge_result(error, ORM_STATUS_ABI_MISMATCH, "missing Driver aggregate metadata");
+  if (!aggregated && (details.group_count || details.having_count))
+    return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "unexpected Driver aggregate clauses");
+  if (joined != (description->join_count != 0u))
+    return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "inconsistent JOIN count");
+  if (description->join_count > limits.max_predicates - meta.predicate_count ||
+      details.having_count > limits.max_predicates - meta.predicate_count - description->join_count ||
+      details.group_count > limits.max_columns)
+    return bridge_result(error, ORM_STATUS_LIMIT_EXCEEDED, "Driver SELECT exceeds configured limits");
   status = bridge_init_plan(out_plan, &limits, error);
   if (status != ORM_STATUS_OK)
     return status;
@@ -420,50 +447,153 @@ orm_status_t orm_driver_backend_plan_materialize(
 
   out_plan->select_all =
       (meta.flags & ORM_DRIVER_PLAN_SELECT_ALL) != 0u;
+  out_plan->distinct = (meta.flags & ORM_DRIVER_PLAN_DISTINCT) != 0u;
   out_plan->has_limit = (meta.flags & ORM_DRIVER_PLAN_HAS_LIMIT) != 0u;
   out_plan->has_offset = (meta.flags & ORM_DRIVER_PLAN_HAS_OFFSET) != 0u;
+  out_plan->has_groups = (meta.flags & ORM_DRIVER_PLAN_GROUPED) != 0u;
   out_plan->limit = meta.limit;
   out_plan->offset = meta.offset;
 
   for (uint64_t i = 0u; i < meta.column_count; ++i) {
     orm_driver_bytes_v1 column = {NULL, 0u};
-    tstr owned = NULL;
+    orm_select_column owned = {0};
     status = metadata.column_at(view->context, i, &column, error);
+    if (status == ORM_STATUS_OK && aggregated)
+      status = aggregate_ops.function_at(view->context, i, &owned.function, error);
     if (status == ORM_STATUS_OK)
-      status = bridge_copy_identifier(column, limits.max_query_bytes, 1,
-                                      &owned, error,
-                                      "copy Driver result column");
+      status = bridge_expression(owned.function, column, limits.max_query_bytes, &owned.name, error);
+    if (status == ORM_STATUS_OK && aliased) {
+      orm_driver_bytes_v1 alias = {NULL, 0u};
+      status = select_ops->alias_at(view->context, i, &alias, error);
+      if (status == ORM_STATUS_OK)
+        status = bridge_copy_identifier(alias, limits.max_query_bytes, 0,
+                                         &owned.alias, error, "invalid Driver result alias");
+      if (status == ORM_STATUS_OK && !orm_alias_available(out_plan, tstr_to_v(owned.alias)))
+        status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "duplicate Driver result alias");
+    }
     if (status == ORM_STATUS_OK)
       status = bridge_vec_status(vec_push(&out_plan->columns, &owned),
                                  error, "append Driver result column");
     if (status != ORM_STATUS_OK) {
-      tstr_free(owned);
+      tstr_freep(&owned.name);
+      tstr_freep(&owned.alias);
       goto fail;
     }
   }
 
-  for (uint64_t i = 0u; i < meta.assignment_count; ++i) {
-    orm_driver_assignment_v1 input;
-    orm_assignment owned;
-    memset(&input, 0, sizeof(input));
-    input.header =
-        (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_assignment_v1);
-    input.value.header =
-        (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
-    memset(&owned, 0, sizeof(owned));
-    status = values.assignment_at(view->context, i, &input, error);
+  for (uint64_t i = 0u; i < description->join_count; ++i) {
+    orm_driver_join input = {0};
+    orm_join owned = {0};
+    input.header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_join);
+    status = select_ops->join_at(view->context, i, &input, error);
     if (status == ORM_STATUS_OK &&
-        (!bridge_header_valid(&input.header, sizeof(input)) ||
-         !bridge_header_valid(&input.value.header, sizeof(input.value))))
+        (!bridge_header_valid(&input.header, sizeof(input)) || input.reserved))
+      status = bridge_result(error, ORM_STATUS_ABI_MISMATCH, "invalid JOIN metadata");
+    owned.kind = input.kind;
+    if (status == ORM_STATUS_OK)
+      status = bridge_copy_identifier(input.table, limits.max_query_bytes, 1,
+                                       &owned.table, error, "invalid JOIN table");
+    if (status == ORM_STATUS_OK)
+      status = bridge_copy_identifier(input.left, limits.max_query_bytes, 1,
+                                       &owned.left, error, "invalid JOIN source");
+    if (status == ORM_STATUS_OK)
+      status = bridge_copy_identifier(input.right, limits.max_query_bytes, 0,
+                                       &owned.right, error, "invalid JOIN target");
+    if (status == ORM_STATUS_OK && !orm_join_valid(out_plan, &owned))
+      status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "invalid Driver JOIN chain");
+    if (status == ORM_STATUS_OK)
+      status = bridge_vec_status(vec_push(&out_plan->joins, &owned), error, "append Driver JOIN");
+    if (status != ORM_STATUS_OK) {
+      orm_join_destroy(&owned);
+      goto fail;
+    }
+  }
+
+  for (uint64_t i = 0; i < details.group_count; ++i) {
+    orm_driver_bytes_v1 input = {0};
+    tstr key = NULL;
+    status = aggregate_ops.group_at(view->context, i, &input, error);
+    if (status == ORM_STATUS_OK)
+      status = bridge_copy_identifier(input, limits.max_query_bytes, 1, &key, error,
+                                       "invalid Driver grouping column");
+    if (status == ORM_STATUS_OK && orm_has_group_key(out_plan, tstr_to_v(key)))
+      status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "duplicate Driver grouping column");
+    if (status == ORM_STATUS_OK)
+      status = bridge_vec_status(vec_push(&out_plan->group_by, &key), error, "append grouping column");
+    if (status != ORM_STATUS_OK) {
+      tstr_freep(&key);
+      goto fail;
+    }
+  }
+
+  for (uint64_t i = 0; i < details.having_count; ++i) {
+    orm_driver_having input = {0};
+    orm_driver_predicate_v1 *term = &input.predicate;
+    orm_predicate owned = {0};
+    term->header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_having);
+    term->value.header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
+    status = aggregate_ops.having_at(view->context, i, &input, error);
+    if (status == ORM_STATUS_OK && (!bridge_header_valid(&term->header, sizeof(input)) ||
+        input.reserved || term->reserved || !bridge_header_valid(&term->value.header, sizeof(term->value))))
+      status = bridge_result(error, ORM_STATUS_ABI_MISMATCH, "invalid Driver HAVING record");
+    if (status == ORM_STATUS_OK && !orm_having_valid(input.function,
+          (orm_compare_t)term->comparison, (orm_value_kind_t)term->value.kind))
+      status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "invalid Driver HAVING comparison");
+    if (status == ORM_STATUS_OK && term->value.kind == ORM_VALUE_DOUBLE &&
+        !isfinite(term->value.data.real))
+      status = bridge_result(error, ORM_STATUS_OUT_OF_RANGE, "non-finite Driver HAVING value");
+    if (status == ORM_STATUS_OK)
+      status = bridge_expression(input.function, term->column, limits.max_query_bytes, &owned.column, error);
+    if (status == ORM_STATUS_OK) {
+      owned.function = input.function;
+      owned.comparison = (orm_compare_t)term->comparison;
+      status = bridge_value(&term->value, out_plan, &limits, &owned.value, error);
+    }
+    if (status == ORM_STATUS_OK)
+      status = bridge_vec_status(vec_push(&out_plan->having, &owned), error, "append HAVING");
+    if (status != ORM_STATUS_OK) {
+      tstr_freep(&owned.column);
+      bridge_owned_value_destroy(&owned.value);
+      goto fail;
+    }
+  }
+
+  const bool arithmetic = (meta.flags & ORM_DRIVER_PLAN_ARITHMETIC) != 0u;
+  for (uint64_t i = 0u; i < meta.assignment_count; ++i) {
+    orm_driver_adjustment dto = {0};
+    orm_driver_assignment_v1 *input = &dto.assignment;
+    const uint32_t bytes = arithmetic ? sizeof(dto) : sizeof(*input);
+    orm_assignment owned = {0};
+    if (arithmetic) dto.operation = -1;
+    input->header = (orm_driver_header_v1){bytes, ORM_DRIVER_ABI_VERSION};
+    input->value.header =
+        (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
+    status = values.assignment_at(view->context, i, input, error);
+    if (status == ORM_STATUS_OK &&
+        (!bridge_header_valid(&input->header, bytes) || dto.reserved ||
+         !bridge_header_valid(&input->value.header, sizeof(input->value))))
       status = bridge_result(error, ORM_STATUS_ABI_MISMATCH,
                              "invalid Driver assignment DTO");
+    owned.operation = dto.operation;
+    if (status == ORM_STATUS_OK && owned.operation != ORM_ASSIGN_SET) {
+      status = orm_adjustment_kind(owned.operation, input->value.kind);
+      if (status != ORM_STATUS_OK)
+        bridge_result(error, status, "invalid Driver adjustment operation or kind");
+    }
     if (status == ORM_STATUS_OK)
-      status = bridge_copy_identifier(input.column, limits.max_query_bytes, 0,
+      status = bridge_copy_identifier(input->column, limits.max_query_bytes, 0,
                                       &owned.column, error,
                                       "copy Driver assignment column");
+    if (status == ORM_STATUS_OK && out_plan->kind == ORM_QUERY_UPDATE &&
+        orm_assignment_exists(out_plan, tstr_to_v(owned.column)))
+      status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "repeated Driver UPDATE column");
     if (status == ORM_STATUS_OK)
-      status = bridge_value(&input.value, out_plan, &limits,
+      status = bridge_value(&input->value, out_plan, &limits,
                             &owned.value, error);
+    if (status == ORM_STATUS_OK && owned.operation != ORM_ASSIGN_SET &&
+        !orm_amount_positive(&owned.value))
+      status = bridge_result(error, ORM_STATUS_OUT_OF_RANGE,
+                             "Driver adjustment amount must be positive and finite");
     if (status == ORM_STATUS_OK)
       status = bridge_vec_status(vec_push(&out_plan->assignments, &owned),
                                  error, "append Driver assignment");
@@ -472,32 +602,46 @@ orm_status_t orm_driver_backend_plan_materialize(
       bridge_owned_value_destroy(&owned.value);
       goto fail;
     }
+    if (owned.operation != ORM_ASSIGN_SET) out_plan->has_adjustments = true;
+  }
+  if (arithmetic != out_plan->has_adjustments) {
+    status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT,
+                           "inconsistent Driver arithmetic flag");
+    goto fail;
   }
 
+  orm_group_state groups = {0};
   for (uint64_t i = 0u; i < meta.predicate_count; ++i) {
-    orm_driver_predicate_v1 input;
+    orm_driver_grouped_predicate dto = {0};
+    orm_driver_predicate_v1 *input = &dto.predicate;
+    const uint32_t bytes = out_plan->has_groups ? sizeof(dto) : sizeof(*input);
     orm_predicate owned;
-    memset(&input, 0, sizeof(input));
-    input.header =
-        (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_predicate_v1);
-    input.value.header =
+    input->header = (orm_driver_header_v1){bytes, ORM_DRIVER_ABI_VERSION};
+    input->value.header =
         (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
     memset(&owned, 0, sizeof(owned));
-    status = values.predicate_at(view->context, i, &input, error);
+    status = values.predicate_at(view->context, i, input, error);
     if (status == ORM_STATUS_OK &&
-        (!bridge_header_valid(&input.header, sizeof(input)) ||
-         !bridge_header_valid(&input.value.header, sizeof(input.value)) ||
-         input.reserved != 0u ||
-         input.comparison > (uint32_t)ORM_COMPARE_NOT_LIKE))
+        (!bridge_header_valid(&input->header, bytes) ||
+         !bridge_header_valid(&input->value.header, sizeof(input->value)) ||
+         input->reserved != 0u ||
+         input->comparison > (uint32_t)ORM_COMPARE_NOT_LIKE))
       status = bridge_result(error, ORM_STATUS_ABI_MISMATCH,
                              "invalid Driver predicate DTO");
+    if (status == ORM_STATUS_OK && out_plan->has_groups) {
+      if (!orm_group_advance(&groups, dto.group, (size_t)i, (size_t)meta.predicate_count) ||
+          (i + 1u == meta.predicate_count && groups.pairs == 0u))
+        status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT,
+                               "invalid Driver predicate group");
+      owned.group = dto.group;
+    }
     if (status == ORM_STATUS_OK)
-      status = bridge_copy_identifier(input.column, limits.max_query_bytes, 1,
+      status = bridge_copy_identifier(input->column, limits.max_query_bytes, 1,
                                       &owned.column, error,
                                       "copy Driver predicate column");
     if (status == ORM_STATUS_OK) {
-      owned.comparison = (orm_compare_t)input.comparison;
-      status = bridge_value(&input.value, out_plan, &limits,
+      owned.comparison = (orm_compare_t)input->comparison;
+      status = bridge_value(&input->value, out_plan, &limits,
                             &owned.value, error);
     }
     if (status == ORM_STATUS_OK)
@@ -529,27 +673,38 @@ orm_status_t orm_driver_backend_plan_materialize(
     }
   }
 
-  status = metadata.ordering(view->context, &ordering, error);
-  if (status != ORM_STATUS_OK) goto fail;
-  if (!bridge_header_valid(&ordering.header, sizeof(ordering)) ||
-      ordering.present > 1u) {
-    status = bridge_result(error, ORM_STATUS_ABI_MISMATCH,
-                           "invalid Driver ordering DTO");
-    goto fail;
-  }
-  if (ordering.present != 0u) {
-    if (out_plan->kind != ORM_QUERY_SELECT ||
-        ordering.order > (uint32_t)ORM_ORDER_DESCENDING) {
-      status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT,
-                             "invalid Driver ordering");
+  for (uint64_t i = 0; i < meta.order_count; ++i) {
+    orm_driver_ordering input = {0};
+    input.header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_ordering);
+    status = metadata.order_at(view->context, i, &input, error);
+    if (status != ORM_STATUS_OK) goto fail;
+    if (!bridge_header_valid(&input.header, sizeof(input)) || input.reserved) {
+      status = bridge_result(error, ORM_STATUS_ABI_MISMATCH, "invalid Driver ordering DTO");
       goto fail;
     }
-    status = bridge_copy_identifier(ordering.column, limits.max_query_bytes, 1,
-                                    &out_plan->ordering.column, error,
-                                    "copy Driver ordering column");
-    if (status != ORM_STATUS_OK) goto fail;
-    out_plan->ordering.present = true;
-    out_plan->ordering.order = (orm_order_t)ordering.order;
+    if (input.order != ORM_ORDER_ASCENDING && input.order != ORM_ORDER_DESCENDING) {
+      status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "invalid Driver ordering");
+      goto fail;
+    }
+    orm_ordering key = {NULL, (orm_order_t)input.order};
+    status = bridge_copy_identifier(input.column, limits.max_query_bytes, 1,
+                                    &key.column, error, "copy Driver ordering column");
+    if (status == ORM_STATUS_OK && orm_has_order_key(out_plan, tstr_to_v(key.column)))
+      status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "repeated Driver order column");
+    if (status == ORM_STATUS_OK)
+      status = bridge_vec_status(vec_push(&out_plan->order_by, &key), error, "append Driver ordering");
+    if (status != ORM_STATUS_OK) {
+      tstr_freep(&key.column);
+      goto fail;
+    }
+  }
+  if (!orm_distinct_valid(out_plan)) {
+    status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "DISTINCT requires projected order columns");
+    goto fail;
+  }
+  if (aggregated && !orm_aggregate_valid(out_plan)) {
+    status = bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "invalid Driver aggregate projection");
+    goto fail;
   }
 
   return bridge_result(error, ORM_STATUS_OK, NULL);

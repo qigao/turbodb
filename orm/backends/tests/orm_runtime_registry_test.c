@@ -51,6 +51,16 @@ static orm_driver_load_config_t load_config(const char *id) {
 }
 
 spec("runtime driver registry") {
+  it("describes each public driver status without collapsing it into an unknown error") {
+    check_equal(orm_status_message(ORM_STATUS_DRIVER_NOT_REGISTERED), "driver not registered");
+    check_equal(orm_status_message(ORM_STATUS_DRIVER_ALREADY_REGISTERED), "driver already registered");
+    check_equal(orm_status_message(ORM_STATUS_DRIVER_MODULE_NOT_FOUND), "driver module not found");
+    check_equal(orm_status_message(ORM_STATUS_DRIVER_LOAD_ERROR), "driver module load failed");
+    check_equal(orm_status_message(ORM_STATUS_DRIVER_ENTRY_MISSING), "driver entry point missing");
+    check_equal(orm_status_message(ORM_STATUS_DRIVER_ID_MISMATCH), "driver ID mismatch");
+    check_equal(orm_status_message(-1), "unknown ORM status");
+  }
+
   it("accepts namespaced driver IDs and rejects malformed namespace components") {
     static const char *const valid_ids[] = {"fixture", "drivers/mysql", "a/b-2_c"};
     static const char *const invalid_ids[] = {

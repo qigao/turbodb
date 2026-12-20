@@ -5,6 +5,7 @@
 #include <cmeta/struct.h>
 #include <tinytest.h>
 
+#include <math.h>
 #include <stddef.h>
 #include <stdint.h>
 #include <stdlib.h>
@@ -177,6 +178,36 @@ static void materialized_wait(cflow_scheduler *scheduler,
 
 spec("SQLite runtime Plugin") {
   (void)ttest_config__;
+  it("rejects a NaN bind before execution and keeps explicit NULL distinct") {
+    orm_error_t error;
+    orm_error_init(&error);
+    orm_runtime_t *runtime = sqlite_plugin_runtime(&error);
+    orm_connection_t *connection = sqlite_plugin_connect(runtime, ":memory:", &error);
+    orm_query_t *query = NULL;
+    orm_result_t *result = NULL;
+    check_equal(orm_raw(connection, orm_view("select ?1 as x"), &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_bind(query, orm_f64(NAN), &error), ORM_STATUS_OK);
+    check_equal(orm_query_execute(query, &result, &error), ORM_STATUS_OUT_OF_RANGE);
+    check_null(result);
+    orm_query_destroy(query);
+    query = NULL;
+    check_equal(orm_raw(connection, orm_view("select ?1 as x, ?2 as y"), &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_bind(query, orm_null(), &error), ORM_STATUS_OK);
+    check_equal(orm_query_bind(query, orm_f64(3.5), &error), ORM_STATUS_OK);
+    check_equal(orm_query_execute(query, &result, &error), ORM_STATUS_OK);
+    uint8_t is_null = 0;
+    double number = 0;
+    check_equal(orm_result_is_null(result, 0, 0, &is_null, &error), ORM_STATUS_OK);
+    check_true(is_null);
+    check_equal(orm_result_get_double(result, 0, 1, &number, &error), ORM_STATUS_OK);
+    check_equal(number, 3.5);
+    orm_result_destroy(result);
+    orm_query_destroy(query);
+    orm_disconnect(connection);
+    check_equal(orm_runtime_close(runtime, &error), ORM_STATUS_OK);
+    orm_runtime_release(runtime);
+  }
+
   it("runs asynchronous rows through the real Plugin with demand and connection reuse") {
     orm_error_t error;
     orm_error_init(&error);

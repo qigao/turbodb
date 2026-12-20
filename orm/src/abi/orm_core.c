@@ -43,21 +43,47 @@ void orm_error_set(orm_error_t *error, orm_status_t status,
  * ownership regression clone. Resource cleanup runs after the control lock. */
 /* Failure is terminal for business operations, but never consumes a hold or
  * closes resources. A query/Pub can outlive its application's connection ref. */
+static orm_status_t orm_connection_failure_status(orm_status_t cause,
+                                                   orm_error_t *error) {
+  if (cause == ORM_STATUS_OK) return ORM_STATUS_OK;
+  orm_error_set(error, ORM_STATUS_INVALID_STATE,
+                cause == ORM_OWNER_STATUS_CLEANUP_FAILED
+                    ? "connection is unusable after a cleanup failure"
+                    : cause == ORM_STATUS_CONNECTION_ERROR
+                        ? "connection is unusable after native connection loss"
+                        : "connection is unusable after an uncertain commit");
+  return ORM_STATUS_INVALID_STATE;
+}
+
 static orm_status_t orm_connection_business_status(orm_connection_t *connection,
                                                     orm_error_t *error) {
-  orm_status_t status;
-  orm_status_t cause;
   if (connection == NULL) return ORM_STATUS_INVALID_ARGUMENT;
   sync_mutex_lock(&connection->owner.mutex);
-  cause = connection->failure;
-  status = cause == ORM_STATUS_OK ? ORM_STATUS_OK : ORM_STATUS_INVALID_STATE;
+  const orm_status_t cause = connection->failure;
   sync_mutex_unlock(&connection->owner.mutex);
-  if (status != ORM_STATUS_OK)
-    orm_error_set(error, status, cause == ORM_OWNER_STATUS_CLEANUP_FAILED
-        ? "connection is unusable after a cleanup failure"
-        : cause == ORM_STATUS_CONNECTION_ERROR
-            ? "connection is unusable after native connection loss"
-            : "connection is unusable after an uncertain commit");
+  return orm_connection_failure_status(cause, error);
+}
+
+/* Shared by the snapshot and admission of new work. Existing dependents
+ * may keep running after final caller release and only test failure above. */
+static bool orm_connection_open_locked(const orm_connection_t *connection) {
+  return connection->owner.phase == ORM_OWNER_OPEN &&
+         connection->owner.references != 0u && connection->failure == ORM_STATUS_OK;
+}
+
+orm_status_t ORM_C_CALL orm_connection_check(orm_connection_t *connection,
+                                             orm_error_t *error) {
+  if (connection == NULL) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "missing connection");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  sync_mutex_lock(&connection->owner.mutex);
+  const bool open = orm_connection_open_locked(connection);
+  const orm_status_t cause = connection->failure;
+  sync_mutex_unlock(&connection->owner.mutex);
+  if (cause != ORM_STATUS_OK) return orm_connection_failure_status(cause, error);
+  const orm_status_t status = open ? ORM_STATUS_OK : ORM_STATUS_INVALID_STATE;
+  orm_error_set(error, status, open ? NULL : "connection is not open");
   return status;
 }
 
@@ -95,8 +121,7 @@ static orm_status_t orm_connection_admit_business(orm_connection_t *connection) 
   orm_owner *owner = &connection->owner;
   orm_status_t status = ORM_STATUS_OK;
   sync_mutex_lock(&owner->mutex);
-  if (connection->failure != ORM_STATUS_OK || owner->phase != ORM_OWNER_OPEN ||
-      owner->references == 0u)
+  if (!orm_connection_open_locked(connection))
     status = ORM_STATUS_INVALID_STATE;
   else if (owner->dependents >= owner->max_dependents)
     status = ORM_STATUS_LIMIT_EXCEEDED;
@@ -425,20 +450,59 @@ static void orm_transaction_release_execution(void *context) {
                          orm_owner_release_dependent(&transaction->owner));
 }
 
+/* Both the snapshot and execution admission observe control operations
+ * under the transaction owner lock. Only admission consumes capacity. */
+static orm_status_t orm_transaction_status_locked(
+    const orm_transaction_t *transaction) {
+  const orm_owner *owner = &transaction->owner;
+  if (transaction->operation_active) return ORM_STATUS_BUSY;
+  if (owner->phase != ORM_OWNER_OPEN || owner->references == 0u ||
+      transaction->state != ORM_TRANSACTION_ACTIVE)
+    return ORM_STATUS_INVALID_STATE;
+  return ORM_STATUS_OK;
+}
+
+orm_status_t ORM_C_CALL orm_transaction_check(
+    orm_transaction_t *transaction, orm_connection_t *connection,
+    orm_error_t *error) {
+  if (transaction == NULL || connection == NULL) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "missing transaction or connection");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  /* The parent is immutable while the transaction is held. */
+  if (transaction->connection != connection) {
+    orm_error_set(error, ORM_STATUS_INVALID_STATE, "transaction belongs to another connection");
+    return ORM_STATUS_INVALID_STATE;
+  }
+  /* Same parent-before-child order as checked close and quarantine. */
+  sync_mutex_lock(&connection->owner.mutex);
+  sync_mutex_lock(&transaction->owner.mutex);
+  const orm_status_t cause = connection->failure;
+  const bool open = orm_connection_open_locked(connection);
+  const orm_status_t status = open ? orm_transaction_status_locked(transaction)
+                                   : ORM_STATUS_INVALID_STATE;
+  sync_mutex_unlock(&transaction->owner.mutex);
+  sync_mutex_unlock(&connection->owner.mutex);
+  if (cause != ORM_STATUS_OK) return orm_connection_failure_status(cause, error);
+  const char *message = NULL;
+  if (!open) message = "connection is not open";
+  else if (status == ORM_STATUS_BUSY) message = "transaction control operation in progress";
+  else if (status == ORM_STATUS_INVALID_STATE) message = "transaction is not active";
+  orm_error_set(error, status, message);
+  return status;
+}
+
 static orm_status_t orm_transaction_admit(orm_transaction_t *transaction,
                                           orm_error_t *error) {
   orm_owner *owner = &transaction->owner;
-  orm_status_t status = ORM_STATUS_OK;
   sync_mutex_lock(&owner->mutex);
-  if (transaction->operation_active)
-    status = ORM_STATUS_BUSY;
-  else if (owner->phase != ORM_OWNER_OPEN || owner->references == 0u ||
-           transaction->state != ORM_TRANSACTION_ACTIVE)
-    status = ORM_STATUS_INVALID_STATE;
-  else if (owner->dependents >= owner->max_dependents)
-    status = ORM_STATUS_LIMIT_EXCEEDED;
-  else
-    ++owner->dependents;
+  orm_status_t status = orm_transaction_status_locked(transaction);
+  if (status == ORM_STATUS_OK) {
+    if (owner->dependents >= owner->max_dependents)
+      status = ORM_STATUS_LIMIT_EXCEEDED;
+    else
+      ++owner->dependents;
+  }
   sync_mutex_unlock(&owner->mutex);
   orm_error_set(error, status, NULL);
   return status;
@@ -959,6 +1023,19 @@ static const orm_command_driver_ops orm_lazy_command_ops = {
     sizeof(orm_command_driver_ops), ORM_COMMAND_DRIVER_OPS_ABI_VERSION,
     orm_lazy_command_execute, orm_lazy_command_destroy};
 
+/* Inspect the admitted query so C and C++ mutations share one filter list.
+ * A rejected or rolled-back condition cannot authorize a write. */
+static orm_status_t orm_check_write_scope(const orm_query_t *query, orm_error_t *error) {
+  const orm_query_plan *plan = &query->plan;
+  if ((plan->kind == ORM_QUERY_UPDATE || plan->kind == ORM_QUERY_DELETE) &&
+      !query->all_rows && vec_size(&plan->predicates) == 0u) {
+    orm_error_set(error, ORM_STATUS_INVALID_STATE,
+                  "UPDATE or DELETE requires where, where_key or explicit all_rows");
+    return ORM_STATUS_INVALID_STATE;
+  }
+  return ORM_STATUS_OK;
+}
+
 static orm_status_t orm_open_command(orm_query_t *query,
                                      orm_backend *database,
                                      orm_transaction_t *transaction,
@@ -996,6 +1073,8 @@ static orm_status_t orm_open_command(orm_query_t *query,
     orm_error_set(error, status, "invalid ORM command Publisher open");
     goto release_query;
   }
+  status = orm_check_write_scope(query, error);
+  if (status != ORM_STATUS_OK) goto release_query;
   state = (orm_lazy_command_state *)calloc(1u, sizeof(*state));
   if (state == NULL) {
     status = ORM_STATUS_OUT_OF_MEMORY;
@@ -1025,6 +1104,7 @@ static orm_status_t orm_open_rows(
     const struct DataBindMessagePlan *message_plan,
     const orm_object_row_factory_t *object_factory,
     const DataBindMessageObjectStateProvider *object_state_provider,
+    const cmeta_data_desc *projection,
     const orm_async_config_t *async_config,
     cflow_publisher *out_publisher,
     orm_error_t *error) {
@@ -1083,6 +1163,7 @@ static orm_status_t orm_open_rows(
       config->row_shape, config->scratch_bytes, config->max_depth,
       config->max_container_items, config->max_buffer_bytes);
   publisher_config.message_plan = message_plan;
+  publisher_config.projection = projection;
   publisher_config.object_factory = object_factory;
   publisher_config.object_state_provider = object_state_provider;
   status = orm_row_publisher_prepare(&publisher_config, &prepared, error);
@@ -1192,6 +1273,8 @@ static orm_status_t orm_execute_materialized(orm_query_t *query,
     orm_error_set(error, status, "query and transaction do not share an active connection");
     goto release;
   }
+  status = orm_check_write_scope(query, error);
+  if (status != ORM_STATUS_OK) goto release;
 #if defined(ORM_NATIVE_OWNER_CANDIDATE)
   if (transaction) {
     status = orm_transaction_admit(transaction, error);
@@ -1416,6 +1499,12 @@ const char *ORM_C_CALL orm_status_message(orm_status_t status) {
     case ORM_STATUS_UNSUPPORTED: return "unsupported";
     case ORM_STATUS_DATASTORE_ERROR: return "datastore error";
     case ORM_STATUS_CONSTRAINT: return "constraint violation";
+    case ORM_STATUS_DRIVER_NOT_REGISTERED: return "driver not registered";
+    case ORM_STATUS_DRIVER_ALREADY_REGISTERED: return "driver already registered";
+    case ORM_STATUS_DRIVER_MODULE_NOT_FOUND: return "driver module not found";
+    case ORM_STATUS_DRIVER_LOAD_ERROR: return "driver module load failed";
+    case ORM_STATUS_DRIVER_ENTRY_MISSING: return "driver entry point missing";
+    case ORM_STATUS_DRIVER_ID_MISMATCH: return "driver ID mismatch";
     case ORM_STATUS_VALIDATION_ERROR: return "validation error";
     default: return "unknown ORM status";
   }
@@ -1882,14 +1971,40 @@ static orm_status_t orm_query_set_unlocked(orm_query_t *query, vstr column,
                                  &query->connection->limits, error);
 }
 
-static orm_status_t orm_query_where_unlocked(orm_query_t *query, vstr column,
-                                       orm_compare_t comparison,
-                                       orm_value_t value,
-                                       orm_error_t *error) {
+static orm_status_t orm_query_all_rows_unlocked(orm_query_t *query, orm_error_t *error) {
   if (query == NULL) {
     orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
     return ORM_STATUS_INVALID_ARGUMENT;
   }
+  if ((query->plan.kind != ORM_QUERY_UPDATE && query->plan.kind != ORM_QUERY_DELETE) ||
+      vec_size(&query->plan.predicates) != 0u) {
+    orm_error_set(error, ORM_STATUS_INVALID_STATE,
+                  "all_rows requires an UPDATE or DELETE without filters");
+    return ORM_STATUS_INVALID_STATE;
+  }
+  query->all_rows = true;
+  orm_error_set(error, ORM_STATUS_OK, NULL);
+  return ORM_STATUS_OK;
+}
+
+static orm_status_t orm_query_check_filter(const orm_query_t *query, orm_error_t *error) {
+  if (query == NULL) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  if (query->all_rows) {
+    orm_error_set(error, ORM_STATUS_INVALID_STATE, "cannot add filters after all_rows");
+    return ORM_STATUS_INVALID_STATE;
+  }
+  return ORM_STATUS_OK;
+}
+
+static orm_status_t orm_query_where_unlocked(orm_query_t *query, vstr column,
+                                       orm_compare_t comparison,
+                                       orm_value_t value,
+                                       orm_error_t *error) {
+  const orm_status_t status = orm_query_check_filter(query, error);
+  if (status != ORM_STATUS_OK) return status;
   return orm_plan_add_predicate(&query->plan, column, comparison, value,
                                 &query->connection->limits, error);
 }
@@ -1898,10 +2013,8 @@ static orm_status_t orm_query_where_key_unlocked(orm_query_t *query,
                                             const orm_key_part_t *parts,
                                             uint32_t part_count,
                                             orm_error_t *error) {
-  if (query == NULL) {
-    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
-    return ORM_STATUS_INVALID_ARGUMENT;
-  }
+  const orm_status_t status = orm_query_check_filter(query, error);
+  if (status != ORM_STATUS_OK) return status;
   return orm_plan_add_key(&query->plan, parts, part_count,
                           &query->connection->limits, error);
 }
@@ -1917,14 +2030,14 @@ static orm_status_t orm_query_bind_unlocked(orm_query_t *query, orm_value_t valu
 }
 
 static orm_status_t orm_query_order_by_unlocked(orm_query_t *query, vstr column,
-                                          orm_order_t order,
-                                          orm_error_t *error) {
+    orm_order_t order, bool append, orm_error_t *error) {
   if (query == NULL) {
     orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
     return ORM_STATUS_INVALID_ARGUMENT;
   }
-  return orm_plan_set_order(&query->plan, column, order,
-                            &query->connection->limits, error);
+  const orm_limits *limits = &query->connection->limits;
+  return append ? orm_plan_then_by(&query->plan, column, order, limits, error)
+                : orm_plan_set_order(&query->plan, column, order, limits, error);
 }
 
 static orm_status_t orm_query_set_limit_unlocked(orm_query_t *query, uint64_t limit,
@@ -1985,8 +2098,72 @@ orm_status_t ORM_C_CALL orm_query_add_column(orm_query_t *query, vstr column, or
   ORM_MUTATION_RETURN(query, error, orm_query_add_column_unlocked(query, column, error));
 }
 
+orm_status_t ORM_C_CALL orm_query_project(orm_query_t *query,
+    const orm_projection_t *columns, uint32_t count, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_project(&query->plan, columns, count,
+                                                    &query->connection->limits, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_group_by(orm_query_t *query, vstr column, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_group_by(&query->plan, column,
+                                                     &query->connection->limits, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_having(orm_query_t *query, orm_aggregate_t function,
+    vstr column, orm_compare_t comparison, orm_value_t value, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_having(&query->plan, function, column, comparison,
+                                                   value, &query->connection->limits, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_project_aggregates(orm_query_t *query,
+    const orm_projection_t *columns, const orm_aggregate_t *functions,
+    uint32_t count, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_project_aggregates(&query->plan, columns,
+      functions, count, &query->connection->limits, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_join(orm_query_t *query, orm_join_kind_t kind,
+    vstr table, vstr left, vstr right, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_join(&query->plan, kind, table, left,
+                                                 right, &query->connection->limits, error));
+}
+
 orm_status_t ORM_C_CALL orm_query_set(orm_query_t *query, vstr column, orm_value_t value, orm_error_t *error) {
   ORM_MUTATION_RETURN(query, error, orm_query_set_unlocked(query, column, value, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_adjust(orm_query_t *query, vstr column,
+    orm_assignment_op_t operation, orm_value_t amount, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_adjust(
+      &query->plan, column, operation, amount, &query->connection->limits, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_all_rows(orm_query_t *query, orm_error_t *error) {
+  ORM_MUTATION_RETURN(query, error, orm_query_all_rows_unlocked(query, error));
 }
 
 orm_status_t ORM_C_CALL orm_query_where(orm_query_t *query, vstr column, orm_compare_t comparison, orm_value_t value, orm_error_t *error) {
@@ -1997,12 +2174,34 @@ orm_status_t ORM_C_CALL orm_query_where_key(orm_query_t *query, const orm_key_pa
   ORM_MUTATION_RETURN(query, error, orm_query_where_key_unlocked(query, parts, part_count, error));
 }
 
+orm_status_t ORM_C_CALL orm_query_where_group(orm_query_t *query,
+    const orm_condition_t *terms, uint32_t count, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_add_conditions(
+      &query->plan, terms, count, &query->connection->limits, error));
+}
+
 orm_status_t ORM_C_CALL orm_query_bind(orm_query_t *query, orm_value_t value, orm_error_t *error) {
   ORM_MUTATION_RETURN(query, error, orm_query_bind_unlocked(query, value, error));
 }
 
 orm_status_t ORM_C_CALL orm_query_order_by(orm_query_t *query, vstr column, orm_order_t order, orm_error_t *error) {
-  ORM_MUTATION_RETURN(query, error, orm_query_order_by_unlocked(query, column, order, error));
+  ORM_MUTATION_RETURN(query, error, orm_query_order_by_unlocked(query, column, order, false, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_then_by(orm_query_t *query, vstr column, orm_order_t order, orm_error_t *error) {
+  ORM_MUTATION_RETURN(query, error, orm_query_order_by_unlocked(query, column, order, true, error));
+}
+
+orm_status_t ORM_C_CALL orm_query_distinct(orm_query_t *query, orm_error_t *error) {
+  if (!query) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "query handle is null");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  ORM_MUTATION_RETURN(query, error, orm_plan_distinct(&query->plan, error));
 }
 
 orm_status_t ORM_C_CALL orm_query_set_limit(orm_query_t *query, uint64_t limit, orm_error_t *error) {
@@ -2020,7 +2219,7 @@ orm_status_t ORM_C_CALL orm_query_open_flow(
     cflow_publisher *out_publisher, orm_error_t *error) {
   return orm_open_rows(query,
                        query != NULL ? &query->connection->backend : NULL,
-                       NULL, config, NULL, NULL, NULL, NULL,
+                       NULL, config, NULL, NULL, NULL, NULL, NULL,
                        out_publisher, error);
 }
 
@@ -2057,7 +2256,7 @@ orm_status_t ORM_C_CALL orm_query_open_object_flow(
   return orm_open_rows(
       query, query != NULL ? &query->connection->backend : NULL,
       NULL, &flow, config->message_plan, &config->factory,
-      config->state_provider, NULL, out_publisher, error);
+      config->state_provider, NULL, NULL, out_publisher, error);
 }
 
 orm_status_t ORM_C_CALL orm_query_open_async_flow(
@@ -2070,7 +2269,7 @@ orm_status_t ORM_C_CALL orm_query_open_async_flow(
   }
   orm_backend *backend = &query->connection->backend;
   return orm_open_rows(query, backend, NULL, config, NULL, NULL, NULL,
-                       async_config, out_publisher, error);
+                       NULL, async_config, out_publisher, error);
 }
 
 orm_status_t ORM_C_CALL orm_query_open_flow_in_transaction(
@@ -2087,21 +2286,15 @@ orm_status_t ORM_C_CALL orm_query_open_flow_in_transaction(
     return ORM_STATUS_INVALID_STATE;
   }
   return orm_open_rows(query, NULL, transaction, config, NULL, NULL, NULL,
-                       NULL, out_publisher, error);
+                       NULL, NULL, out_publisher, error);
 }
 
 orm_status_t ORM_C_CALL orm_query_open_validated_flow(
     orm_query_t *query, const orm_flow_config_t *config,
     const struct DataBindMessagePlan *message_plan,
     cflow_publisher *out_publisher, orm_error_t *error) {
-  if (message_plan == NULL) {
-    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT,
-                  "validated row flow requires a DataBind MessagePlan");
-    return ORM_STATUS_INVALID_ARGUMENT;
-  }
-  return orm_open_rows(
-      query, query != NULL ? &query->connection->backend : NULL,
-      NULL, config, message_plan, NULL, NULL, NULL, out_publisher, error);
+  return orm_query_open_message_flow(query, NULL, config, message_plan,
+                                     NULL, NULL, out_publisher, error);
 }
 
 orm_status_t ORM_C_CALL orm_query_open_validated_flow_in_transaction(
@@ -2109,22 +2302,43 @@ orm_status_t ORM_C_CALL orm_query_open_validated_flow_in_transaction(
     const orm_flow_config_t *config,
     const struct DataBindMessagePlan *message_plan,
     cflow_publisher *out_publisher, orm_error_t *error) {
+  if (transaction == NULL && message_plan != NULL) {
+    orm_error_set(error, ORM_STATUS_INVALID_STATE,
+                  "query and transaction do not share an active connection");
+    return ORM_STATUS_INVALID_STATE;
+  }
+  return orm_query_open_message_flow(query, transaction, config, message_plan,
+                                     NULL, NULL, out_publisher, error);
+}
+
+orm_status_t ORM_C_CALL orm_query_open_message_flow(
+    orm_query_t *query, orm_transaction_t *transaction,
+    const orm_flow_config_t *config, const DataBindMessagePlan *message_plan,
+    const cmeta_data_desc *projection, const orm_async_config_t *async_config,
+    cflow_publisher *out_publisher, orm_error_t *error) {
   if (message_plan == NULL) {
     orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT,
                   "validated row flow requires a DataBind MessagePlan");
     return ORM_STATUS_INVALID_ARGUMENT;
   }
-  if (query == NULL || transaction == NULL ||
+  if (async_config != NULL &&
+      (transaction != NULL || !orm_async_config_valid(async_config))) {
+    orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "invalid async message flow");
+    return ORM_STATUS_INVALID_ARGUMENT;
+  }
+  if (transaction != NULL && (query == NULL ||
 #if !defined(ORM_NATIVE_OWNER_CANDIDATE)
       transaction->state != ORM_TRANSACTION_ACTIVE ||
 #endif
-      query->connection != transaction->connection) {
+      query->connection != transaction->connection)) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "query and transaction do not share an active connection");
     return ORM_STATUS_INVALID_STATE;
   }
   return orm_open_rows(
-      query, NULL, transaction, config, message_plan, NULL, NULL, NULL,
+      query, transaction == NULL && query != NULL && query->connection != NULL
+                 ? &query->connection->backend : NULL,
+      transaction, config, message_plan, NULL, NULL, projection, async_config,
       out_publisher, error);
 }
 

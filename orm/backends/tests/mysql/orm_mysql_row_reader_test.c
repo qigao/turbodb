@@ -118,6 +118,33 @@ spec("drivers/mysql CSerde row reader") {
     check_equal(cserde_reader_next(&reader, &token), CSERDE_DONE);
   }
 
+  it("preserves the type of empty slices next to a SQL NULL") {
+    mysql_column_definition_t columns[] = {
+      test_column("txt", MYSQL_FIELD_TYPE_VAR_STRING, 255u),
+      test_column("nil", MYSQL_FIELD_TYPE_VAR_STRING, 255u),
+      test_column("bin", MYSQL_FIELD_TYPE_BLOB, 63u)
+    };
+    const mysql_binary_value_t values[] = {
+      {.kind = MYSQL_BINARY_VALUE_BYTES, .mysql_type = MYSQL_FIELD_TYPE_VAR_STRING},
+      {.kind = MYSQL_BINARY_VALUE_NULL, .mysql_type = MYSQL_FIELD_TYPE_VAR_STRING},
+      {.kind = MYSQL_BINARY_VALUE_BYTES, .mysql_type = MYSQL_FIELD_TYPE_BLOB}
+    };
+    mysql_row_reader_state state;
+    cserde_reader reader = {0};
+    cserde_token token;
+    check_equal(mysql_row_reader_init(&state, columns, values, 3u, &reader), CSERDE_OK);
+    next_kind(&reader, CSERDE_MAP_BEGIN, &token);
+    next_kind(&reader, CSERDE_STRING, &token);
+    next_kind(&reader, CSERDE_STRING, &token);
+    check_equal(token.value.slice.size, (size_t)0);
+    next_kind(&reader, CSERDE_STRING, &token);
+    next_kind(&reader, CSERDE_NULL, &token);
+    next_kind(&reader, CSERDE_STRING, &token);
+    next_kind(&reader, CSERDE_BYTES, &token);
+    check_equal(token.value.slice.size, (size_t)0);
+    next_kind(&reader, CSERDE_MAP_END, &token);
+  }
+
   it("distinguishes binary string columns from text and decimal values") {
     static const uint8_t bytes[] = {0x00, 0xff, 0x61, 0x00};
     static const uint8_t text[] = {'a', 'b', 'c'};

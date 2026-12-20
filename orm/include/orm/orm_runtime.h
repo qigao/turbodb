@@ -51,8 +51,8 @@ typedef struct orm_runtime_config {
 typedef struct orm_driver_load_config {
   uint32_t struct_size;
   uint32_t abi_version;
-  orm_string_view_t module_path;
-  orm_string_view_t expected_driver_id;
+  vstr module_path;
+  vstr expected_driver_id;
   uint32_t flags;
   uint32_t reserved;
 } orm_driver_load_config_t;
@@ -93,14 +93,14 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
 
 /* Copies bounded metadata for one canonical Plugin manifest ID. */
 ORM_C_API orm_status_t ORM_C_CALL
-orm_runtime_driver_info(orm_runtime_t *runtime, orm_string_view_t id,
+orm_runtime_driver_info(orm_runtime_t *runtime, vstr id,
                         orm_driver_info_t *out_info, orm_error_t *error);
 
 /* Copies the provider-neutral local durability descriptor cached when the
  * Driver Plugin was admitted. No backend fallback or connection is performed. */
 ORM_C_API orm_status_t ORM_C_CALL
 orm_runtime_driver_storage_info(
-    orm_runtime_t *runtime, orm_string_view_t id,
+    orm_runtime_t *runtime, vstr id,
     orm_driver_storage_capabilities_v1 *out_storage, orm_error_t *error);
 
 /* Acquires one typed secondary interface from an already-loaded Driver Plugin.
@@ -109,8 +109,8 @@ orm_runtime_driver_storage_info(
  * returned extension is released. */
 ORM_C_API orm_status_t ORM_C_CALL
 orm_runtime_driver_acquire_extension(
-    orm_runtime_t *runtime, orm_string_view_t id,
-    orm_string_view_t export_id, orm_string_view_t contract_id,
+    orm_runtime_t *runtime, vstr id,
+    vstr export_id, vstr contract_id,
     uint32_t contract_version, const cmeta_interface_desc *interface_desc,
     orm_runtime_driver_extension_t **out_extension, void **out_binding,
     orm_error_t *error);

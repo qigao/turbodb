@@ -175,6 +175,26 @@ spec("drivers/mysql prepared statement wire") {
     }
   }
 
+  it("keeps empty text and empty BLOB out of the execute NULL bitmap") {
+    const mysql_stmt_value_t values[] = {
+      {.kind = MYSQL_STMT_VALUE_TEXT, .data.bytes = {NULL, 0u}},
+      {.kind = MYSQL_STMT_VALUE_NULL},
+      {.kind = MYSQL_STMT_VALUE_BLOB, .data.bytes = {NULL, 0u}}
+    };
+    const uint8_t expected[] = {
+      MYSQL_COM_STMT_EXECUTE, 7,0,0,0, 0, 1,0,0,0,
+      0x02, 1, /* Only the middle parameter is NULL. */
+      MYSQL_TYPE_VAR_STRING, 0, MYSQL_TYPE_NULL, 0, MYSQL_TYPE_BLOB, 0,
+      0, 0 /* Two zero lengths, with no payload for NULL. */
+    };
+    uint8_t out[sizeof(expected)] = {0};
+    size_t size = 0u;
+    check_equal(mysql_wire_build_stmt_execute(
+                    7u, values, 3u, out, sizeof(out), &size), MYSQL_WIRE_STATUS_OK);
+    check_equal(size, sizeof(expected));
+    check_equal(memcmp(out, expected, sizeof(expected)), 0);
+  }
+
   it("uses execute null-bitmap offset zero across byte boundaries") {
     mysql_stmt_value_t values[9] = {0};
     uint8_t out[128] = {0};

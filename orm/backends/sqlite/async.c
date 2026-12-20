@@ -149,7 +149,7 @@ orm_status_t orm_sqlite_backend_open_async(
     orm_error_set(error, ORM_STATUS_INVALID_ARGUMENT, "invalid SQLite async request");
     return ORM_STATUS_INVALID_ARGUMENT;
   }
-  if (owner->async_active || owner->transaction_active ||
+  if (owner->async_active || owner->transaction != NULL ||
       atomic_load(&owner->cursor_count) != 0u) {
     orm_error_set(error, ORM_STATUS_BUSY, "SQLite connection has an active cursor or transaction");
     return ORM_STATUS_BUSY;

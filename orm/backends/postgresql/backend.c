@@ -5,6 +5,7 @@
 #include "postgres_direct_tls_bridge.h"
 #include "orm_sql_render.h"
 #include "orm_async_wait.h"
+#include "orm_text_token.h"
 
 #include <libpq-fe.h>
 #include <core/clock.h>
@@ -205,8 +206,7 @@ static orm_status_t orm_postgres_encode_value(const orm_owned_value *value,
                       "PostgreSQL double parameter must be finite");
         return ORM_STATUS_OUT_OF_RANGE;
       }
-      length = snprintf(buffer, sizeof(buffer), "%.17g",
-                        value->data.double_value);
+      length = orm_text_format_double(buffer, sizeof(buffer), value->data.double_value);
       break;
     case ORM_VALUE_BOOLEAN:
       *output = tstr_dup(value->data.boolean_value != 0u ? "true" : "false");
@@ -317,6 +317,13 @@ static orm_status_t orm_postgres_open_impl(
   if (!allow_transaction && state->transaction_active) {
     orm_error_set(error, ORM_STATUS_INVALID_STATE,
                   "use the transaction handle while a transaction is active");
+    return ORM_STATUS_INVALID_STATE;
+  }
+  /* A deferred constraint can end the server transaction at COMMIT. Never
+   * let another statement on the unfinished ORM handle run in autocommit. */
+  if (allow_transaction && PQtransactionStatus(state->connection) == PQTRANS_IDLE) {
+    orm_error_set(error, ORM_STATUS_INVALID_STATE,
+                  "PostgreSQL transaction has already ended");
     return ORM_STATUS_INVALID_STATE;
   }
   status = orm_sql_render(plan, limits, ORM_SQL_POSTGRES, &rendered, error);
@@ -540,7 +547,7 @@ static orm_status_t orm_postgres_transaction_execute(
 }
 
 static orm_status_t orm_postgres_transaction_finish(
-    orm_postgres_transaction_state *transaction, const char *sql,
+    orm_postgres_transaction_state *transaction, int commit,
     orm_error_t *error) {
   orm_status_t status;
   if (transaction == NULL || !transaction->active) {
@@ -548,7 +555,21 @@ static orm_status_t orm_postgres_transaction_finish(
                   "PostgreSQL transaction is no longer active");
     return ORM_STATUS_INVALID_STATE;
   }
-  status = orm_postgres_control(transaction->owner, sql, error);
+  if (commit && transaction->owner->connection != NULL) {
+    /* COMMIT in a failed block completes with a ROLLBACK command tag.
+     * Reject it before dispatch so rollback to a savepoint is still possible. */
+    const PGTransactionStatusType state =
+        PQtransactionStatus(transaction->owner->connection);
+    if (state == PQTRANS_INERROR || state == PQTRANS_IDLE) {
+      orm_error_set(error, ORM_STATUS_INVALID_STATE,
+                    state == PQTRANS_INERROR
+                        ? "PostgreSQL transaction failed, roll back the transaction or a savepoint"
+                        : "PostgreSQL transaction has already ended");
+      return ORM_STATUS_INVALID_STATE;
+    }
+  }
+  status = orm_postgres_control(transaction->owner,
+                                commit ? "commit" : "rollback", error);
   if (status == ORM_STATUS_OK) {
     transaction->active = 0;
     transaction->owner->transaction_active = 0;
@@ -559,13 +580,13 @@ static orm_status_t orm_postgres_transaction_finish(
 static orm_status_t orm_postgres_transaction_commit(void *context,
                                                     orm_error_t *error) {
   return orm_postgres_transaction_finish(
-      (orm_postgres_transaction_state *)context, "commit", error);
+      (orm_postgres_transaction_state *)context, 1, error);
 }
 
 static orm_status_t orm_postgres_transaction_rollback(void *context,
                                                       orm_error_t *error) {
   return orm_postgres_transaction_finish(
-      (orm_postgres_transaction_state *)context, "rollback", error);
+      (orm_postgres_transaction_state *)context, 0, error);
 }
 
 static orm_status_t orm_postgres_savepoint_sql(

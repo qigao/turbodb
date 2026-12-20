@@ -54,6 +54,7 @@
           "../../../../drivers/mysql/session.c",
           "../../../../drivers/mysql/transaction_control.c",
           "../../../backends/mysql/cursor.c",
+          "../../../src/flow/orm_text_token.c",
           "../../../../drivers/mysql/cursor_row.c",
           "../../../../drivers/mysql/row_reader.c",
           "../../../../drivers/mysql/wire/codec.c",
@@ -70,6 +71,7 @@
         "deps": [
           "cnet",
           "salts_crypto",
+          "cmeta_cstl",
           "cserde",
           "cmeta_cflow",
           "salts",
@@ -77,6 +79,7 @@
         ],
         "includeDirs": [
           "../../../include/orm",
+          "../../../src/abi",
           "../../../src/flow",
           "../../../backends/mysql",
           "../../../../drivers/mysql",

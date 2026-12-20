@@ -103,22 +103,44 @@ static const char *mysql_comparison(orm_compare_t comparison) {
   }
 }
 
+static orm_status_t mysql_append_expression(orm_mysql_rendered_query *query,
+    const orm_limits *limits, orm_aggregate_t function, tstr column, orm_error_t *error) {
+  const char *prefix;
+  const char *suffix = ")";
+  switch (function) {
+    case ORM_AGG_NONE: return mysql_append_identifier(query, limits, column, error);
+    case ORM_AGG_COUNT_ALL: return mysql_append_cstr(query, limits, "count(*)", error);
+    case ORM_AGG_COUNT: prefix = "count("; break;
+    case ORM_AGG_COUNT_DISTINCT: prefix = "count(distinct "; break;
+    case ORM_AGG_MIN_INT64:
+    case ORM_AGG_MIN_DOUBLE: prefix = "min("; break;
+    case ORM_AGG_MAX_INT64:
+    case ORM_AGG_MAX_DOUBLE: prefix = "max("; break;
+    case ORM_AGG_SUM_INT64: prefix = "sum("; break;
+    case ORM_AGG_SUM_DOUBLE: prefix = "sum("; suffix = " + 0e0)"; break;
+    case ORM_AGG_AVG: prefix = "avg("; suffix = " + 0e0)"; break;
+    default: return mysql_render_fail(error, ORM_STATUS_INVALID_ARGUMENT, "unknown MySQL aggregate");
+  }
+  orm_status_t status = mysql_append_cstr(query, limits, prefix, error);
+  if (status == ORM_STATUS_OK) status = mysql_append_identifier(query, limits, column, error);
+  if (status == ORM_STATUS_OK) status = mysql_append_cstr(query, limits, suffix, error);
+  return status;
+}
+
 static orm_status_t mysql_render_predicates(
-    const orm_query_plan *plan, const orm_limits *limits,
+    const vec_t *terms, const char *clause, const orm_limits *limits,
     orm_mysql_rendered_query *query, orm_error_t *error) {
   size_t index;
   orm_status_t status;
-  if (vec_size(&plan->predicates) == 0u)
+  if (vec_size(terms) == 0u)
     return ORM_STATUS_OK;
 
-  status = mysql_append_cstr(query, limits, " where ", error);
+  status = mysql_append_cstr(query, limits, clause, error);
   if (status != ORM_STATUS_OK)
     return status;
 
-  for (index = 0u; index < vec_size(&plan->predicates); ++index) {
-    const orm_predicate *predicate =
-        (const orm_predicate *)vec_at_const(
-            &plan->predicates, index);
+  for (index = 0u; index < vec_size(terms); ++index) {
+    const orm_predicate *predicate = vec_at_const(terms, index);
     const char *comparison;
     if (predicate == NULL)
       return mysql_render_fail(
@@ -127,12 +149,15 @@ static orm_status_t mysql_render_predicates(
 
     if (index != 0u) {
       status = mysql_append_cstr(
-          query, limits, " and ", error);
+          query, limits, predicate->group.join_or ? " or " : " and ", error);
       if (status != ORM_STATUS_OK)
         return status;
     }
-    status = mysql_append_identifier(
-        query, limits, predicate->column, error);
+    for (uint32_t i = 0; i < predicate->group.opens; ++i) {
+      status = mysql_append_cstr(query, limits, "(", error);
+      if (status != ORM_STATUS_OK) return status;
+    }
+    status = mysql_append_expression(query, limits, predicate->function, predicate->column, error);
     if (status != ORM_STATUS_OK)
       return status;
 
@@ -159,6 +184,8 @@ static orm_status_t mysql_render_predicates(
         status = mysql_push_parameter(
             query, limits, &predicate->value, error);
     }
+    for (uint32_t i = 0; status == ORM_STATUS_OK && i < predicate->group.closes; ++i)
+      status = mysql_append_cstr(query, limits, ")", error);
     if (status != ORM_STATUS_OK)
       return status;
   }
@@ -176,7 +203,10 @@ static orm_status_t mysql_render_select(
         error, ORM_STATUS_INVALID_STATE,
         "MySQL SELECT has no projected columns");
 
-  status = mysql_append_cstr(query, limits, "select ", error);
+  if (!orm_distinct_valid(plan))
+    return mysql_render_fail(error, ORM_STATUS_INVALID_ARGUMENT,
+                             "DISTINCT requires projected order columns");
+  status = mysql_append_cstr(query, limits, plan->distinct ? "select distinct " : "select ", error);
   if (status != ORM_STATUS_OK)
     return status;
 
@@ -187,8 +217,7 @@ static orm_status_t mysql_render_select(
          status == ORM_STATUS_OK &&
          index < vec_size(&plan->columns);
          ++index) {
-      const tstr *column =
-          (const tstr *)vec_at_const(&plan->columns, index);
+      const orm_select_column *column = vec_at_const(&plan->columns, index);
       if (column == NULL)
         return mysql_render_fail(
             error, ORM_STATUS_INTERNAL_ERROR,
@@ -197,8 +226,12 @@ static orm_status_t mysql_render_select(
         status = mysql_append_cstr(
             query, limits, ", ", error);
       if (status == ORM_STATUS_OK)
-        status = mysql_append_identifier(
-            query, limits, *column, error);
+        status = mysql_append_expression(query, limits, column->function, column->name, error);
+      if (status == ORM_STATUS_OK && column->alias) {
+        status = mysql_append_cstr(query, limits, " as ", error);
+        if (status == ORM_STATUS_OK)
+          status = mysql_append_identifier(query, limits, column->alias, error);
+      }
     }
   }
 
@@ -206,23 +239,36 @@ static orm_status_t mysql_render_select(
     status = mysql_append_cstr(query, limits, " from ", error);
   if (status == ORM_STATUS_OK)
     status = mysql_append_identifier(query, limits, plan->table, error);
+  for (index = 0; status == ORM_STATUS_OK && index < vec_size(&plan->joins); ++index) {
+    const orm_join *join = vec_at_const(&plan->joins, index);
+    status = mysql_append_cstr(query, limits,
+        join->kind == ORM_JOIN_LEFT ? " left join " : " inner join ", error);
+    if (status == ORM_STATUS_OK) status = mysql_append_identifier(query, limits, join->table, error);
+    if (status == ORM_STATUS_OK) status = mysql_append_cstr(query, limits, " on ", error);
+    if (status == ORM_STATUS_OK) status = mysql_append_identifier(query, limits, join->left, error);
+    if (status == ORM_STATUS_OK) status = mysql_append_cstr(query, limits, " = ", error);
+    if (status == ORM_STATUS_OK) status = mysql_append_identifier(query, limits, join->table, error);
+    if (status == ORM_STATUS_OK) status = mysql_append_cstr(query, limits, ".", error);
+    if (status == ORM_STATUS_OK) status = mysql_append_identifier(query, limits, join->right, error);
+  }
   if (status == ORM_STATUS_OK)
-    status = mysql_render_predicates(
-        plan, limits, query, error);
+    status = mysql_render_predicates(&plan->predicates, " where ", limits, query, error);
+  for (index = 0; status == ORM_STATUS_OK && index < vec_size(&plan->group_by); ++index) {
+    const tstr *key = vec_at_const(&plan->group_by, index);
+    status = mysql_append_cstr(query, limits, index ? ", " : " group by ", error);
+    if (status == ORM_STATUS_OK) status = mysql_append_identifier(query, limits, *key, error);
+  }
+  if (status == ORM_STATUS_OK)
+    status = mysql_render_predicates(&plan->having, " having ", limits, query, error);
 
-  if (status == ORM_STATUS_OK && plan->ordering.present) {
-    status = mysql_append_cstr(
-        query, limits, " order by ", error);
+  for (index = 0; status == ORM_STATUS_OK && index < vec_size(&plan->order_by); ++index) {
+    const orm_ordering *key = vec_at_const(&plan->order_by, index);
+    status = mysql_append_cstr(query, limits, index ? ", " : " order by ", error);
     if (status == ORM_STATUS_OK)
-      status = mysql_append_identifier(
-          query, limits, plan->ordering.column, error);
+      status = mysql_append_identifier(query, limits, key->column, error);
     if (status == ORM_STATUS_OK)
-      status = mysql_append_cstr(
-          query, limits,
-          plan->ordering.order == ORM_ORDER_DESCENDING
-              ? " desc"
-              : " asc",
-          error);
+      status = mysql_append_cstr(query, limits,
+          key->order == ORM_ORDER_DESCENDING ? " desc" : " asc", error);
   }
 
   if (status == ORM_STATUS_OK && plan->has_limit) {
@@ -355,6 +401,14 @@ static orm_status_t mysql_render_update(
     if (status == ORM_STATUS_OK)
       status = mysql_append_cstr(
           query, limits, " = ", error);
+    if (status == ORM_STATUS_OK && assignment->operation != ORM_ASSIGN_SET) {
+      const char *op = orm_adjustment_operator(assignment->operation);
+      if (!op)
+        return mysql_render_fail(error, ORM_STATUS_INVALID_ARGUMENT, "invalid UPDATE operation");
+      status = mysql_append_identifier(query, limits, assignment->column, error);
+      if (status == ORM_STATUS_OK)
+        status = mysql_append_cstr(query, limits, op, error);
+    }
     if (status == ORM_STATUS_OK)
       status = assignment->value.kind == ORM_VALUE_NULL
                    ? mysql_append_cstr(
@@ -365,8 +419,7 @@ static orm_status_t mysql_render_update(
   }
 
   if (status == ORM_STATUS_OK)
-    status = mysql_render_predicates(
-        plan, limits, query, error);
+    status = mysql_render_predicates(&plan->predicates, " where ", limits, query, error);
   return status;
 }
 
@@ -379,8 +432,7 @@ static orm_status_t mysql_render_delete(
     status = mysql_append_identifier(
         query, limits, plan->table, error);
   if (status == ORM_STATUS_OK)
-    status = mysql_render_predicates(
-        plan, limits, query, error);
+    status = mysql_render_predicates(&plan->predicates, " where ", limits, query, error);
   return status;
 }
 
@@ -418,6 +470,9 @@ orm_status_t orm_mysql_render_plan(
   capacity =
       vec_size(&plan->assignments) +
       vec_size(&plan->predicates);
+  if (vec_size(&plan->having) > SIZE_MAX - capacity)
+    return mysql_render_fail(error, ORM_STATUS_LIMIT_EXCEEDED, "MySQL HAVING capacity overflow");
+  capacity += vec_size(&plan->having);
   if (capacity != 0u) {
     if (capacity > SIZE_MAX / sizeof(*out->parameters))
       return mysql_render_fail(

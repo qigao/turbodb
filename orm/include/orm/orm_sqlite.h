@@ -32,9 +32,9 @@ enum {
 typedef struct orm_sqlite_file_copy_config {
   uint32_t struct_size;
   uint32_t abi_version;
-  orm_string_view_t source_path;
-  orm_string_view_t staging_path;
-  orm_string_view_t destination_path;
+  vstr source_path;
+  vstr staging_path;
+  vstr destination_path;
   uint32_t busy_timeout_ms;
   uint32_t pages_per_step;
   uint32_t max_busy_retries;
@@ -144,7 +144,7 @@ CMETA_LOCAL const cmeta_type_desc
 CMETA_INTERFACE(TurboDb_SqliteMaintenance, ORM_SQLITE_MAINTENANCE_METHODS);
 
 static inline orm_status_t orm_runtime_sqlite_checkpoint_create(
-    orm_runtime_t *runtime, orm_string_view_t driver_id,
+    orm_runtime_t *runtime, vstr driver_id,
     const orm_sqlite_file_copy_config *config,
     orm_sqlite_file_copy_result *result, orm_error_t *error) {
   orm_runtime_driver_extension_t *extension = NULL;
@@ -175,7 +175,7 @@ static inline orm_status_t orm_runtime_sqlite_checkpoint_create(
 }
 
 static inline orm_status_t orm_runtime_sqlite_restore_publish(
-    orm_runtime_t *runtime, orm_string_view_t driver_id,
+    orm_runtime_t *runtime, vstr driver_id,
     const orm_sqlite_file_copy_config *config,
     orm_sqlite_file_copy_result *result, orm_error_t *error) {
   orm_runtime_driver_extension_t *extension = NULL;

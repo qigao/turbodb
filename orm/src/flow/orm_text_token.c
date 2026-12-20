@@ -13,6 +13,7 @@
 #endif
 #include <math.h>
 #include <stdint.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 
@@ -44,6 +45,22 @@ static double orm_text_token_strtod(const char *text, char **end) {
   return _strtod_l(text, end, orm_text_token_c_locale);
 #else
   return strtod_l(text, end, orm_text_token_c_locale);
+#endif
+}
+
+int orm_text_format_double(char *buffer, size_t capacity, double value) {
+  sync_once(&orm_text_token_locale_once, orm_text_token_locale_init);
+  if (orm_text_token_c_locale == NULL) return -1;
+#if defined(_WIN32)
+  return _snprintf_l(buffer, capacity, "%.17g", orm_text_token_c_locale, value);
+#else
+  /* POSIX snprintf uses the calling thread's locale. Keep the switch local
+   * to this conversion, including when formatting fails. */
+  locale_t previous = uselocale(orm_text_token_c_locale);
+  if (previous == (locale_t)0) return -1;
+  const int length = snprintf(buffer, capacity, "%.17g", value);
+  if (uselocale(previous) == (locale_t)0) return -1;
+  return length;
 #endif
 }
 

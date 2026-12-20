@@ -7,7 +7,7 @@
 
 typedef struct orm_sqlite_backend_state {
   sqlite3 *database;
-  int transaction_active;
+  struct orm_sqlite_transaction_state *transaction; /* Borrowed while SQLite owns the transaction. */
   int async_active; /* Admission and release belong to the calling owner. */
   atomic_size_t cursor_count;
 } orm_sqlite_backend_state;

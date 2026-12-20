@@ -104,12 +104,16 @@ spec("native checked owner integration") {
     const orm_key_part_t key = {orm_view("id"), orm_i64(1)};
     const orm_status_t statuses[] = {
       orm_query_select_all(query, &error),
+      orm_query_all_rows(query, &error),
       orm_query_add_column(query, orm_view("id"), &error),
       orm_query_set(query, orm_view("id"), orm_i64(1), &error),
+      orm_query_adjust(query, orm_view("n"), ORM_ASSIGN_ADD, orm_i64(1), &error),
       orm_query_where(query, orm_view("id"), ORM_COMPARE_EQUAL, orm_i64(1), &error),
       orm_query_where_key(query, &key, 1u, &error),
       orm_query_bind(query, orm_i64(1), &error),
       orm_query_order_by(query, orm_view("id"), ORM_ORDER_DESCENDING, &error),
+      orm_query_then_by(query, orm_view("name"), ORM_ORDER_ASCENDING, &error),
+      orm_query_distinct(query, &error),
       orm_query_set_limit(query, 1u, &error), orm_query_set_offset(query, 1u, &error)
     };
     const int unchanged = memcmp(&before, &query->plan, sizeof(before));

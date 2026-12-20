@@ -20,6 +20,7 @@
 #define TURBODB_DEFAULT_MAX_RESULT_ROWS UINT64_C(10000)
 #define TURBODB_DEFAULT_MAX_RESULT_BYTES UINT64_C(16777216)
 
+/* Source compatibility for callers using the original view name. */
 typedef vstr turbodb_string_view_t;
 
 typedef int32_t turbodb_status_t;
@@ -65,8 +66,8 @@ typedef struct orm_blob {
 } turbodb_blob_t;
 
 typedef struct orm_option {
-  turbodb_string_view_t keyword;
-  turbodb_string_view_t value;
+  vstr keyword;
+  vstr value;
 } turbodb_option_t;
 
 typedef struct orm_error {
@@ -80,7 +81,7 @@ typedef union orm_value_data {
   uint64_t uint64_value;
   double double_value;
   uint8_t boolean_value;
-  turbodb_string_view_t text_value;
+  vstr text_value;
   turbodb_blob_t blob_value;
 } turbodb_value_data_t;
 
@@ -90,10 +91,10 @@ typedef struct orm_value {
   turbodb_value_data_t data;
 } turbodb_value_t;
 
-static inline turbodb_string_view_t turbodb_view(const char *text) {
+static inline vstr turbodb_view(const char *text) {
   return vstr_from_cstr(text);
 }
-static inline turbodb_string_view_t turbodb_view_tstr(tstr text) {
+static inline vstr turbodb_view_tstr(tstr text) {
   return tstr_to_v(text);
 }
 static inline turbodb_value_t turbodb_null(void) {

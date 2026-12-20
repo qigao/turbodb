@@ -12,6 +12,7 @@
           "schema.c",
           "backend.c",
           "../../src/sql/orm_mysql_render.c",
+          "../../src/flow/orm_text_token.c",
           "cursor.c",
           "../../src/driver/orm_driver_backend_bridge.c"
         ]

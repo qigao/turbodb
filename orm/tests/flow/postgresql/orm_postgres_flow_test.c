@@ -2,14 +2,27 @@
 #include "orm_text_token.h"
 #include "orm_async_wait.h"
 
+#include <cmeta/data_reflect.h>
+
 #define TINYMOCK_GENERATE_FUNCTION_OVERRIDES 1
 #include "tinymock.h"
 
-#include <locale.h>
+#include "orm_postgres_test_locale.h"
 #include <math.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
+
+typedef struct orm_postgres_flags {
+  bool active;
+  bool legacy;
+  int id;
+} orm_postgres_flags;
+cmeta_reflect_value(orm_postgres_flags, "orm.test.PostgresFlags",
+    cmeta_data_field(bool, active, &cmeta_data_bool, &cmeta_type_bool)
+    cmeta_data_field(bool, legacy, &cmeta_data_bool, &cmeta_type_bool)
+    cmeta_field(int, id)
+);
 
 typedef struct orm_postgres_test_result {
   orm_postgres_result_status status;
@@ -319,25 +332,6 @@ static void orm_postgres_test_check_bool(cserde_reader *reader,
   check_equal(token.value.boolean, expected);
 }
 
-static int orm_postgres_test_use_comma_numeric_locale(char *saved_locale,
-                                                       size_t capacity) {
-  static const char *const candidates[] = {
-      "German_Germany.1252", "de-DE", "de_DE.UTF-8", "fr_FR.UTF-8"};
-  const char *current = setlocale(LC_NUMERIC, NULL);
-  size_t index;
-  if (current == NULL || strlen(current) >= capacity)
-    return 0;
-  (void)memcpy(saved_locale, current, strlen(current) + 1u);
-  for (index = 0u; index < sizeof(candidates) / sizeof(candidates[0]); ++index) {
-    if (setlocale(LC_NUMERIC, candidates[index]) != NULL &&
-        localeconv()->decimal_point != NULL &&
-        strcmp(localeconv()->decimal_point, ",") == 0)
-      return 1;
-  }
-  (void)setlocale(LC_NUMERIC, saved_locale);
-  return 0;
-}
-
 spec("ORM PostgreSQL single-row cursor") {
   it("parses backend decimal tokens independently of process locale") {
     static const unsigned char decimal[] = "1.25";
@@ -480,6 +474,52 @@ spec("ORM PostgreSQL single-row cursor") {
     orm_postgres_test_verify_mocks();
   }
 
+  it("decodes native and integer-backed Boolean columns by their destination") {
+    static const char *const names[] = {"legacy", "id", "active"};
+    static const uint32_t types[] = {23u, 23u, 16u};
+    static const char *const values[] = {"1", "1", "f"};
+    static const size_t lengths[] = {1u, 1u, 1u};
+    static const uint8_t nulls[] = {0u, 0u, 0u};
+    orm_postgres_test_result row = {
+        ORM_POSTGRES_RESULT_SINGLE_ROW, 3u, names, types, values, lengths, nulls, NULL, NULL};
+    orm_postgres_test_result terminal = {
+        ORM_POSTGRES_RESULT_TUPLES_DONE, 3u, names, types, NULL, NULL, NULL, NULL, NULL};
+    int connection = 0;
+    orm_postgres_driver driver = {
+        &orm_postgres_test_command_ops, &orm_postgres_test_result_ops, &connection};
+    orm_postgres_query_request request = {
+        "select legacy, id, active from flags", 0, NULL, NULL, NULL, NULL, 0};
+    uint64_t affected = 0;
+    size_t columns = 0;
+    orm_error_t error, runtime_error;
+    orm_error_init(&error);
+    orm_error_init(&runtime_error);
+    orm_postgres_cursor_config config = ORM_POSTGRES_CURSOR_CONFIG_INIT(
+        3u, UINT64_MAX, 1024u, &columns, &affected, &runtime_error);
+    orm_row_cursor cursor = {0};
+    orm_postgres_test_reset_mocks();
+    orm_postgres_test_expect_start(&connection, &request);
+    orm_postgres_test_expect_next(&connection, &row);
+    orm_postgres_test_expect_next(&connection, &terminal);
+    orm_postgres_test_expect_next(&connection, NULL);
+    orm_postgres_test_expect_release(&row);
+    orm_postgres_test_expect_release(&terminal);
+    check_equal(orm_postgres_cursor_start(&cursor, &driver, &request, &config, &error),
+                ORM_STATUS_OK);
+    orm_row_publisher_config rows = ORM_ROW_PUBLISHER_CONFIG_INIT(
+        cmeta_reflected_data(orm_postgres_flags), 1u, 1u, 64u, 1u);
+    cflow_publisher publisher = {0};
+    orm_postgres_flags flags = {0};
+    check_equal(orm_row_publisher_init(&publisher, &cursor, &rows, &error), ORM_STATUS_OK);
+    check_equal(cflow_publisher_resume(&publisher, NULL, &flags).kind, CFLOW_STEP_VALUE);
+    check_true(flags.legacy);
+    check_false(flags.active);
+    check_equal(flags.id, 1);
+    check_equal(cflow_publisher_resume(&publisher, NULL, &flags).kind, CFLOW_STEP_DONE);
+    cflow_publisher_destroy(&publisher);
+    orm_postgres_test_verify_mocks();
+  }
+
   it("emits backend-typed scalar tokens and preserves field order") {
     static const char *const names[] = {
         "id", "small_value", "big_value", "active", "ratio", "real_value",
@@ -556,28 +596,28 @@ spec("ORM PostgreSQL single-row cursor") {
     orm_postgres_test_verify_mocks();
   }
 
-  it("decodes bytea as bytes and preserves null") {
-    static const char *const names[] = {"payload", "missing"};
-    static const uint32_t types[] = {17u, 25u};
-    static const char *const values[] = {"\\x0001ff", NULL};
-    static const size_t lengths[] = {8u, 0u};
-    static const uint8_t nulls[] = {0u, 1u};
+  it("distinguishes bytea, empty bytea, empty text and SQL NULL") {
+    static const char *const names[] = {"payload", "missing", "blank", "bytes"};
+    static const uint32_t types[] = {17u, 25u, 25u, 17u};
+    static const char *const values[] = {"\\x0001ff", NULL, "", "\\x"};
+    static const size_t lengths[] = {8u, 0u, 0u, 2u};
+    static const uint8_t nulls[] = {0u, 1u, 0u, 0u};
     static const unsigned char expected[] = {0x00u, 0x01u, 0xffu};
     orm_postgres_test_result row = {
-        ORM_POSTGRES_RESULT_SINGLE_ROW, 2u, names, types, values, lengths,
+        ORM_POSTGRES_RESULT_SINGLE_ROW, 4u, names, types, values, lengths,
         nulls, NULL, NULL, NULL};
     orm_postgres_test_result terminal = {
-        ORM_POSTGRES_RESULT_TUPLES_DONE, 2u, names, types, NULL, NULL, NULL,
+        ORM_POSTGRES_RESULT_TUPLES_DONE, 4u, names, types, NULL, NULL, NULL,
         NULL, NULL, NULL};
     int connection_token = 0;
     orm_postgres_driver driver = {
         &orm_postgres_test_command_ops, &orm_postgres_test_result_ops,
         &connection_token};
     orm_postgres_query_request request = {
-        "select payload, missing from files", 0, NULL, NULL, NULL, NULL, 0};
+        "select payload, missing, blank, bytes from files", 0, NULL, NULL, NULL, NULL, 0};
     orm_error_t runtime_error;
     orm_postgres_cursor_config config =
-        ORM_POSTGRES_CURSOR_CONFIG_INIT(2u, UINT64_MAX, 1024u, NULL, NULL,
+        ORM_POSTGRES_CURSOR_CONFIG_INIT(4u, UINT64_MAX, 1024u, NULL, NULL,
                                         &runtime_error);
     orm_row_cursor cursor = {0};
     orm_error_t error;
@@ -605,6 +645,10 @@ spec("ORM PostgreSQL single-row cursor") {
     orm_postgres_test_check_token(&reader, CSERDE_STRING, "missing", 7u);
     check_equal(cserde_reader_next(&reader, &token), CSERDE_OK);
     check_equal(token.kind, CSERDE_NULL);
+    orm_postgres_test_check_token(&reader, CSERDE_STRING, "blank", 5u);
+    orm_postgres_test_check_token(&reader, CSERDE_STRING, "", 0u);
+    orm_postgres_test_check_token(&reader, CSERDE_STRING, "bytes", 5u);
+    orm_postgres_test_check_token(&reader, CSERDE_BYTES, NULL, 0u);
     orm_postgres_test_check_token(&reader, CSERDE_MAP_END, NULL, 0u);
     check_equal(cserde_reader_next(&reader, &token), CSERDE_DONE);
     check_equal(cursor.ops->next(cursor.context, &reader).kind,

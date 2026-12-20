@@ -1,10 +1,14 @@
 #include <orm.h>
 
+#include <cmeta/core_data.h>
+#include <cmeta/data_reflect.h>
 #include <cmeta/struct.h>
 #include <data_bind.h>
 #include <data_bind_message_plan.h>
+#include <data_bind_native_binding.h>
 #include "tinytest.h"
 
+#include <math.h>
 #include <stddef.h>
 #include <stdlib.h>
 #include <string.h>
@@ -273,7 +277,269 @@ static DataBindMessagePlan *orm_public_object_plan(DataBind **out_codec) {
   return plan;
 }
 
+typedef struct orm_budget_text_row {
+  tstr first;
+  tstr last;
+} orm_budget_text_row;
+
+cmeta_reflect_value(orm_budget_text_row, "orm.test.BudgetText",
+    cmeta_data_field(tstr, first, CMETA_TSTR_DATA_REF, CMETA_TSTR_TYPE_REF)
+    cmeta_data_field(tstr, last, CMETA_TSTR_DATA_REF, CMETA_TSTR_TYPE_REF)
+);
+
+static void check_text_budget(orm_connection_t *connection,
+                              const DataBindMessagePlan *plan, const char *sql,
+                              size_t budget, cflow_step_kind expected) {
+  orm_error_t error;
+  orm_query_t *query = NULL;
+  orm_flow_config_t flow;
+  cflow_publisher publisher = {0};
+  orm_budget_text_row row = {0};
+  orm_error_init(&error);
+  orm_flow_config(&flow, cmeta_reflected_data(orm_budget_text_row));
+  flow.max_buffer_bytes = budget;
+  check_equal(orm_raw(connection, orm_view(sql), &query, &error), ORM_STATUS_OK);
+  const orm_status_t status = plan != NULL
+      ? orm_query_open_validated_flow(query, &flow, plan, &publisher, &error)
+      : orm_query_open_flow(query, &flow, &publisher, &error);
+  check(status == ORM_STATUS_OK, "open text row failed %s", error.message);
+  cflow_step step = cflow_publisher_resume(&publisher, NULL, &row);
+  check_equal(step.kind, expected);
+  if (step.kind == CFLOW_STEP_ERROR) {
+    check_null(row.first);
+    check_null(row.last);
+    check_equal(cflow_publisher_resume(&publisher, NULL, &row).kind, CFLOW_STEP_ERROR);
+  } else {
+    check_equal(tstr_len(row.first) + tstr_len(row.last), budget == 0u ? (size_t)0 : (size_t)5);
+    cmeta_data_value_destroy(flow.row_shape, &row);
+  }
+  cflow_publisher_destroy(&publisher);
+  orm_query_destroy(query);
+}
+
 spec("ORM public reactive flow") {
+  it("keeps SQLite Boolean parameters as integers in untyped results") {
+    orm_error_t error;
+    orm_error_init(&error);
+    orm_connection_t *connection = orm_public_flow_open_sqlite(0u, 0u, &error);
+    orm_query_t *query = NULL;
+    orm_result_t *result = NULL;
+    check_equal(orm_raw(connection, orm_view("select ? as is_enabled, ? as flag, NULL"),
+                        &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_bind(query, orm_bool(1), &error), ORM_STATUS_OK);
+    check_equal(orm_query_bind(query, orm_bool(0), &error), ORM_STATUS_OK);
+    check_equal(orm_query_execute(query, &result, &error), ORM_STATUS_OK);
+    orm_query_destroy(query);
+    orm_value_kind_t kind = ORM_VALUE_NULL;
+    for (uint64_t i = 0; i < 2; ++i) {
+      int64_t value = -1;
+      check_equal(orm_result_value_kind(result, 0, i, &kind, &error), ORM_STATUS_OK);
+      check_equal(kind, ORM_VALUE_INT64);
+      check_equal(orm_result_get_int64(result, 0, i, &value, &error), ORM_STATUS_OK);
+      check_equal(value, i == 0 ? INT64_C(1) : INT64_C(0));
+    }
+    check_equal(orm_result_value_kind(result, 0, 2, &kind, &error), ORM_STATUS_OK);
+    check_equal(kind, ORM_VALUE_NULL);
+    orm_result_destroy(result);
+    orm_disconnect(connection);
+  }
+
+  it("copies sort keys and checks DISTINCT against the complete projected columns") {
+    orm_error_t error;
+    orm_error_init(&error);
+    orm_connection_t *connection = orm_public_flow_open_sqlite(2u, 0u, &error);
+    orm_public_flow_execute_sql(connection, "create table scores(team integer, points integer)", &error);
+    orm_public_flow_execute_sql(connection, "insert into scores values(1,5),(1,5),(2,5),(2,6)", &error);
+    orm_query_t *query = NULL;
+    orm_result_t *result = NULL;
+    const orm_projection_t fields[] = {{orm_view("points"), orm_view("score")},
+                                       {orm_view("team"), orm_view("id")}};
+    check_equal(orm_query_distinct(NULL, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_then_by(NULL, orm_view("team"), ORM_ORDER_DESCENDING, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_create(connection, orm_view("scores"), &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_distinct(query, &error), ORM_STATUS_OK);
+    char key[] = "team";
+    check_equal(orm_query_order_by(query, orm_view("points"), ORM_ORDER_ASCENDING, &error), ORM_STATUS_OK);
+    check_equal(orm_query_then_by(query, orm_view(key), ORM_ORDER_ASCENDING, &error), ORM_STATUS_OK);
+    key[0] = 'X';
+    check_equal(orm_query_project(query, fields, 1u, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_project(query, fields, 2u, &error), ORM_STATUS_OK);
+    check_equal(orm_query_then_by(query, orm_view("score"), ORM_ORDER_ASCENDING, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_set_limit(query, 1u, &error), ORM_STATUS_OK);
+    check_equal(orm_query_set_offset(query, 1u, &error), ORM_STATUS_OK);
+    check_equal(orm_query_execute(query, &result, &error), ORM_STATUS_OK);
+    orm_query_destroy(query);
+    int64_t team = 0;
+    check_equal(orm_result_get_int64(result, 0, 1, &team, &error), ORM_STATUS_OK);
+    check_equal(team, INT64_C(2));
+    orm_result_destroy(result);
+    orm_disconnect(connection);
+  }
+
+  it("materializes named aggregates through the public C API with bounded HAVING") {
+    orm_error_t error;
+    orm_error_init(&error);
+    orm_connection_t *connection = orm_public_flow_open_sqlite(1u, 0u, &error);
+    orm_public_flow_execute_sql(connection, "create table scores(team integer, points integer)", &error);
+    orm_public_flow_execute_sql(connection, "insert into scores values(1,5),(1,6),(2,10)", &error);
+    orm_query_t *query = NULL;
+    orm_result_t *result = NULL;
+    check_equal(orm_query_create(connection, orm_view("scores"), &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_group_by(query, orm_view("team"), &error), ORM_STATUS_OK);
+    check_equal(orm_query_having(query, ORM_AGG_COUNT_DISTINCT, (vstr){0}, ORM_COMPARE_EQUAL,
+                                 orm_i64(0), &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_having(query, ORM_AGG_COUNT_DISTINCT, orm_view("points"), ORM_COMPARE_GREATER,
+                                 orm_f64(1.5), &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_having(query, ORM_AGG_MAX_INT64, orm_view("points"), ORM_COMPARE_GREATER,
+                                 orm_f64(1.5), &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_having(query, ORM_AGG_MIN_DOUBLE, orm_view("points"), ORM_COMPARE_LESS,
+                                 orm_f64(NAN), &error), ORM_STATUS_OUT_OF_RANGE);
+    check_equal(orm_query_having(query, ORM_AGG_AVG, orm_view("points"), ORM_COMPARE_GREATER,
+                                 orm_f64(INFINITY), &error), ORM_STATUS_OUT_OF_RANGE);
+    check_equal(orm_query_having(query, ORM_AGG_COUNT_ALL, (orm_string_view_t){0},
+                                 ORM_COMPARE_GREATER, orm_i64(1), &error), ORM_STATUS_OK);
+    check_equal(orm_query_where(query, orm_view("points"), ORM_COMPARE_GREATER, orm_i64(7),
+                                &error), ORM_STATUS_LIMIT_EXCEEDED);
+    const orm_projection_t fields[] = {{orm_view("team"), orm_view("teamId")},
+                                       {orm_view("points"), orm_view("mean")},
+                                       {orm_view("points"), orm_view("samples")},
+                                       {orm_view("points"), orm_view("lowest")},
+                                       {orm_view("points"), orm_view("highest")}};
+    orm_aggregate_t functions[] = {ORM_AGG_NONE, ORM_AGG_AVG, ORM_AGG_COUNT_DISTINCT,
+                                   ORM_AGG_MIN_INT64, ORM_AGG_MAX_INT64};
+    check_equal(orm_query_project_aggregates(query, fields, NULL, 5, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_project_aggregates(query, fields, functions, 5, &error), ORM_STATUS_OK);
+    functions[1] = ORM_AGG_COUNT;
+    check_equal(orm_query_execute(query, &result, &error), ORM_STATUS_OK);
+    orm_query_destroy(query);
+    uint64_t rows = 0;
+    double mean = 0;
+    check_equal(orm_result_row_count(result, &rows, &error), ORM_STATUS_OK);
+    check_equal(rows, UINT64_C(1));
+    check_equal(orm_result_get_double(result, 0, 1, &mean, &error), ORM_STATUS_OK);
+    check_true(mean == 5.5);
+    const int64_t expected[] = {2, 5, 6};
+    for (uint64_t i = 0; i < 3; ++i) {
+      int64_t value = 0;
+      check_equal(orm_result_get_int64(result, 0, 2 + i, &value, &error), ORM_STATUS_OK);
+      check_equal(value, expected[i]);
+    }
+    orm_result_destroy(result);
+    orm_disconnect(connection);
+  }
+
+  it("copies named projection and JOIN inputs and retains result labels after query destruction") {
+    orm_error_t error;
+    orm_error_init(&error);
+    orm_connection_t *connection = orm_public_flow_open_sqlite(2u, 0u, &error);
+    orm_public_flow_execute_sql(connection, "create table people(id integer)", &error);
+    orm_public_flow_execute_sql(connection, "create table scores(id integer, points integer)", &error);
+    orm_public_flow_execute_sql(connection, "insert into people values(1),(2)", &error);
+    orm_public_flow_execute_sql(connection, "insert into scores values(1,37)", &error);
+    orm_query_t *query = NULL;
+    orm_result_t *result = NULL;
+    char table[] = "scores", left[] = "people.id", right[] = "id";
+    char column[] = "scores.points", alias[] = "finalScore";
+    const orm_projection_t fields[] = {{orm_view("people.id"), orm_view("userId")},
+                                       {orm_view(column), orm_view(alias)}};
+    check_equal(orm_query_create(connection, orm_view("people"), &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_project(query, NULL, 2u, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_join(query, ORM_JOIN_INNER, orm_view(table), orm_view(left),
+                               orm_view(right), &error), ORM_STATUS_OK);
+    check_equal(orm_query_project(query, fields, 2u, &error), ORM_STATUS_OK);
+    table[0] = left[0] = right[0] = column[0] = alias[0] = 'X';
+    const orm_key_part_t key[] = {{orm_view("people.id"), orm_i64(2)},
+                                  {orm_view("scores.points"), orm_i64(37)}};
+    check_equal(orm_query_where_key(query, key, 2u, &error), ORM_STATUS_LIMIT_EXCEEDED);
+    check_equal(orm_query_where(query, orm_view("people.id"), ORM_COMPARE_EQUAL, orm_i64(1),
+                                &error), ORM_STATUS_OK);
+    check_equal(orm_query_execute(query, &result, &error), ORM_STATUS_OK);
+    orm_query_destroy(query);
+    orm_string_view_t label = {0};
+    int64_t score = 0;
+    check_equal(orm_result_column_name(result, 1u, &label, &error), ORM_STATUS_OK);
+    check_true(label.len == 10u && memcmp(label.data, "finalScore", 10u) == 0);
+    check_equal(orm_result_get_int64(result, 0u, 1u, &score, &error), ORM_STATUS_OK);
+    check_equal(score, INT64_C(37));
+    orm_result_destroy(result);
+    orm_disconnect(connection);
+  }
+
+  it("checks the same unquoted identifiers for model mappings and query columns") {
+    char segment[65];
+    memset(segment, 'a', sizeof(segment));
+    segment[64] = '\0';
+    check_equal(orm_identifier_status(orm_view(segment), 0), ORM_STATUS_LIMIT_EXCEEDED);
+    segment[63] = '\0';
+    check_equal(orm_identifier_status(orm_view(segment), 0), ORM_STATUS_OK);
+    check_equal(orm_identifier_status(orm_view("main._person2"), 1), ORM_STATUS_OK);
+    check_equal(orm_identifier_status(orm_view("main._person2"), 0), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_identifier_status(orm_view("main..id"), 1), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_identifier_status(orm_view("id."), 1), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_identifier_status(orm_view("5id"), 0), ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_identifier_status((orm_string_view_t){"id\0x", 4u}, 0),
+                ORM_STATUS_INVALID_ARGUMENT);
+    orm_error_t error;
+    orm_query_t *query = NULL;
+    orm_error_init(&error);
+    orm_connection_t *connection = orm_public_flow_open_sqlite(0u, 0u, &error);
+    check_equal(orm_query_create(connection, orm_view("main.people"), &query, &error),
+                ORM_STATUS_OK);
+    check_equal(orm_query_add_column(query, orm_view("id AS x"), &error),
+                ORM_STATUS_INVALID_ARGUMENT);
+    check_equal(orm_query_add_column(query, orm_view("people.id"), &error), ORM_STATUS_OK);
+    orm_query_destroy(query);
+    orm_disconnect(connection);
+  }
+
+  it("enforces the MessagePlan payload budget across fields and rolls back partial text") {
+    static const char schema[] = "message BudgetText { string first; string last; }";
+    static const char pair[] = "select 'Al' as first, 'ice' as last";
+    static const char single[] = "select 'Alice' as first, '' as last";
+    DataBind *codec = NULL;
+    DataBindError schema_error = DATA_BIND_ERROR_INIT;
+    DataBindMessagePlan *plan = NULL;
+    DataBindMessagePlanDiagnostic diagnostic = DATA_BIND_MESSAGE_PLAN_DIAGNOSTIC_INIT;
+    DataBindNativeTypeBinding binding = DATA_BIND_NATIVE_TYPE_BINDING_INIT(
+        "BudgetText", cmeta_reflected_data(orm_budget_text_row));
+    check_equal(data_bind_create_from_text(schema, sizeof(schema) - 1u, &codec,
+                                           &schema_error), DATA_BIND_OK);
+    check_equal(data_bind_message_plan_compile(codec, "BudgetText", &binding,
+                                                &plan, &diagnostic), DATA_BIND_OK);
+    data_bind_free(codec);
+    orm_error_t error;
+    orm_error_init(&error);
+    orm_connection_t *connection = orm_public_flow_open_sqlite(0u, 0u, &error);
+    check_text_budget(connection, NULL, single, 4u, CFLOW_STEP_ERROR);
+    check_text_budget(connection, plan, single, 4u, CFLOW_STEP_ERROR);
+    check_text_budget(connection, NULL, pair, 3u, CFLOW_STEP_VALUE);
+    check_text_budget(connection, plan, pair, 4u, CFLOW_STEP_ERROR);
+    check_text_budget(connection, plan, pair, 5u, CFLOW_STEP_VALUE);
+    check_text_budget(connection, plan, pair, 0u, CFLOW_STEP_ERROR);
+    check_text_budget(connection, plan, "select '' as first, '' as last", 0u,
+                      CFLOW_STEP_VALUE);
+    /* A rejected projection must leave both the query and output reusable. */
+    orm_flow_config_t flow;
+    orm_flow_config(&flow, binding.data);
+    orm_query_t *query = NULL;
+    cflow_publisher publisher = {0};
+    check_equal(orm_raw(connection, orm_view(pair), &query, &error), ORM_STATUS_OK);
+    check_equal(orm_query_open_message_flow(query, NULL, &flow, plan,
+                    &orm_public_flow_row_data, NULL, &publisher, &error), ORM_STATUS_TYPE_ERROR);
+    check_false(cflow_publisher_valid(&publisher));
+    check_equal(orm_query_open_message_flow(query, NULL, &flow, plan,
+                    binding.data, NULL, &publisher, &error), ORM_STATUS_OK);
+    orm_budget_text_row value = {0};
+    check_equal(cflow_publisher_resume(&publisher, NULL, &value).kind, CFLOW_STEP_VALUE);
+    check_equal(tstr_len(value.first), (size_t)2);
+    check_equal(tstr_len(value.last), (size_t)3);
+    cmeta_data_value_destroy(binding.data, &value);
+    cflow_publisher_destroy(&publisher);
+    orm_query_destroy(query);
+    orm_disconnect(connection);
+    data_bind_message_plan_free(plan);
+  }
+
   it("opens a public provider-backed object Publisher") {
     orm_error_t error;
     orm_connection_t *connection = NULL;

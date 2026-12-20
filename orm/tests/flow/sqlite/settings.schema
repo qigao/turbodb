@@ -1,0 +1,50 @@
+schema Settings [id(1), version(1), byte_order(little)];
+
+[db_table("preferences")]
+message Preference {
+    [db_column("user_id"), db_primary_key(1)] int32 id;
+    optional nullable int32 score default 7;
+    optional int32 revision default 1;
+    @Min(1) @Max(20) int32 weight;
+    optional nullable string note;
+}
+
+message RatingSummary {
+    int32 userId;
+    optional nullable int32 points default 7;
+    @Min(1) @Max(20) int32 weight;
+    optional nullable string label;
+}
+
+message ScoreStats {
+    int64 samples;
+    optional nullable int64 total;
+    optional nullable double mean;
+}
+
+message ScoreRange {
+    int64 labels;
+    optional nullable int64 lowest;
+    optional nullable int64 highest;
+}
+
+[db_table(suggestions)]
+message Suggestion {
+    [db_primary_key(1)] int32 owner;
+    [db_primary_key(2)] string description;
+}
+
+[db_table(recommendations), db_foreign_key(preference, Preference, owner, id),
+ db_foreign_key(suggestion, Suggestion, owner, owner, description, description)]
+message Recommendation {
+    [db_primary_key(1)] int32 id;
+    optional nullable int32 owner;
+    optional nullable string description;
+}
+
+[db_table("switches")]
+message Toggle {
+    [db_primary_key(1)] int32 id;
+    optional nullable [db_column("is_enabled")] bool enabled;
+    uint8 priority;
+}

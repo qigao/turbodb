@@ -134,7 +134,8 @@ spec("real PostgreSQL native ownership") {
     orm_error_init(&error);
     check_equal(pg_runtime_create(&runtime, &error), ORM_STATUS_OK);
     check_equal(connect_postgres(&connection), ORM_STATUS_OK);
-    check_equal(execute_sql("create temporary table orm_owned_rows(id integer) "
+    check_equal(execute_sql("create temporary table orm_owned_rows("
+                            "id integer unique deferrable initially deferred) "
                             "on commit preserve rows"), ORM_STATUS_OK);
     check_equal(orm_transaction_begin(connection, ORM_ISOLATION_SERIALIZABLE,
                                       &transaction, &error), ORM_STATUS_OK);
@@ -243,6 +244,33 @@ spec("real PostgreSQL native ownership") {
     check_equal(orm_transaction_close(transaction, &error), ORM_STATUS_BUSY);
     check_equal(orm_transaction_rollback(transaction, &error), ORM_STATUS_BUSY);
     drop_publisher(&first);
+    check_equal(orm_transaction_commit(transaction, &error), ORM_STATUS_INVALID_STATE);
+    check_equal(orm_transaction_rollback(transaction, &error), ORM_STATUS_OK);
+    check_row_count(0);
+  }
+  it("rejects commit in a failed block without losing the recovery savepoint") {
+    pg_owner_row row = {0};
+    open_command(&first); execute_first(); drop_publisher(&first);
+    check_equal(orm_transaction_savepoint(transaction, orm_view("keep_insert"), &error),
+                ORM_STATUS_OK);
+    open_rows("select 1 / 0 as id");
+    check_equal(cflow_publisher_resume(&first, NULL, &row).kind, CFLOW_STEP_ERROR);
+    drop_publisher(&first);
+    check_equal(orm_transaction_commit(transaction, &error), ORM_STATUS_INVALID_STATE);
+    check_equal(orm_transaction_rollback_to_savepoint(
+                    transaction, orm_view("keep_insert"), &error), ORM_STATUS_OK);
+    check_equal(orm_transaction_commit(transaction, &error), ORM_STATUS_OK);
+    check_row_count(1);
+  }
+  it("blocks writes and a second commit after a deferred constraint ended the block") {
+    orm_command_result_t result = ORM_COMMAND_RESULT_INIT;
+    open_command(&first); execute_first(); drop_publisher(&first);
+    open_command(&first); execute_first(); drop_publisher(&first);
+    check_equal(orm_transaction_commit(transaction, &error), ORM_STATUS_CONSTRAINT);
+    open_command(&first);
+    check_equal(cflow_publisher_resume(&first, NULL, &result).kind, CFLOW_STEP_ERROR);
+    drop_publisher(&first);
+    check_equal(orm_transaction_commit(transaction, &error), ORM_STATUS_INVALID_STATE);
     check_equal(orm_transaction_rollback(transaction, &error), ORM_STATUS_OK);
     check_row_count(0);
   }

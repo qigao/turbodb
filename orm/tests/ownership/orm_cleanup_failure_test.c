@@ -207,6 +207,9 @@ static int run_child(const char *mode) {
   if (connection != NULL) {
     child_require(connection->owner.phase == ORM_OWNER_CLOSE_FAILED,
                   "parent exposes terminal CLOSE_FAILED state");
+    child_require(orm_connection_check(connection, &error) == ORM_STATUS_INVALID_STATE &&
+                  strstr(error.message, "cleanup") != NULL,
+                  "connection check reports the cleanup failure");
     child_require(orm_connection_close(connection, &error) == ORM_OWNER_STATUS_CLEANUP_FAILED,
                   "failed close is not BUSY or success");
     child_require(error.status == ORM_OWNER_STATUS_CLEANUP_FAILED &&

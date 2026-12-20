@@ -212,6 +212,9 @@ spec("native connection failure propagation") {
   }
   it("blocks new transactions after a native command connection failure") {
     fail_command();
+    check_equal(orm_connection_check(connection, &error), ORM_STATUS_INVALID_STATE);
+    check_contains(error.message, "connection loss");
+    check_equal(execute_calls, 1u);
     check_equal(orm_transaction_begin(connection, ORM_ISOLATION_SERIALIZABLE,
                                      &transaction, &error), ORM_STATUS_INVALID_STATE);
     check_null(transaction);
@@ -273,6 +276,8 @@ spec("native connection failure propagation") {
     check_equal(orm_query_open_command_flow(command, &first, &error), ORM_STATUS_OK);
     execute_error = ORM_STATUS_SQL_ERROR;
     check_equal(run_command(&first).kind, CFLOW_STEP_ERROR);
+    check_equal(orm_connection_check(connection, &error), ORM_STATUS_OK);
+    check_equal(execute_calls, 1u);
     check_equal(orm_raw(connection, orm_view("select 1"), &extra, &error), ORM_STATUS_OK);
     check_equal(open_rows(&second), ORM_STATUS_OK);
   }
@@ -305,6 +310,8 @@ spec("native connection failure propagation") {
     failing_transaction_ops.rollback = failed_control;
     transaction->backend.ops = &failing_transaction_ops;
     check_equal(orm_transaction_rollback(transaction, &error), ORM_STATUS_CONNECTION_ERROR);
+    check_equal(orm_transaction_check(transaction, connection, &error), ORM_STATUS_INVALID_STATE);
+    check_contains(error.message, "connection loss");
     check_equal(orm_raw(connection, orm_view("select 1"), &extra, &error), ORM_STATUS_INVALID_STATE);
   }
   it("does not commit an existing transaction after its connection failed") {

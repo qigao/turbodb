@@ -36,6 +36,91 @@ TINYMOCk_FUNCTION_DECLARE(test_finish);
 #undef PQsetnonblocking
 #undef PQfinish
 
+#include "orm_postgres_test_locale.h"
+#include "orm_text_token.h"
+#include <float.h>
+
+spec("PostgreSQL parameter encoding") {
+  it("formats a decimal for libpq without changing the caller's numeric locale") {
+    char saved_locale[128];
+    orm_error_t error;
+    orm_error_init(&error);
+    const orm_owned_value input = {.kind = ORM_VALUE_DOUBLE, .data.double_value = 1.25};
+    tstr encoded = NULL;
+    const int comma = orm_postgres_test_use_comma_numeric_locale(saved_locale, sizeof(saved_locale));
+    const orm_status_t status = orm_postgres_encode_value(&input, &encoded, &error);
+    const int unchanged = !comma || strcmp(localeconv()->decimal_point, ",") == 0;
+    const int restored = !comma || setlocale(LC_NUMERIC, saved_locale) != NULL;
+#if defined(_WIN32)
+    check_true(comma);
+#endif
+    check_true(unchanged);
+    check_true(restored);
+    check_equal(status, ORM_STATUS_OK);
+    check_not_null(encoded);
+    check_equal(encoded, "1.25");
+    tstr_free(encoded);
+  }
+
+  it("round trips finite doubles through the parameter encoder and decimal reader") {
+    const double values[] = {-0.0, 1.0 + DBL_EPSILON, -DBL_MIN, DBL_MAX};
+    orm_error_t error;
+    orm_error_init(&error);
+    for (size_t i = 0; i < sizeof(values) / sizeof(values[0]); ++i) {
+      const orm_owned_value input = {.kind = ORM_VALUE_DOUBLE, .data.double_value = values[i]};
+      tstr encoded = NULL;
+      cserde_token token = {0};
+      check_equal(orm_postgres_encode_value(&input, &encoded, &error), ORM_STATUS_OK);
+      check_not_null(encoded);
+      const cserde_status status = orm_text_token_float(
+          (const unsigned char *)encoded, tstr_len(encoded), 1, &token);
+      tstr_free(encoded);
+      check_equal(status, CSERDE_OK);
+      check_equal(token.kind, CSERDE_FLOAT);
+      check_true(token.value.floating == values[i]);
+      check_true(!!signbit(token.value.floating) == !!signbit(values[i]));
+    }
+    const double rejected[] = {INFINITY, -INFINITY, NAN};
+    for (size_t i = 0; i < sizeof(rejected) / sizeof(rejected[0]); ++i) {
+      const orm_owned_value input = {.kind = ORM_VALUE_DOUBLE, .data.double_value = rejected[i]};
+      tstr encoded = NULL;
+      check_equal(orm_postgres_encode_value(&input, &encoded, &error), ORM_STATUS_OUT_OF_RANGE);
+      check_null(encoded);
+    }
+  }
+
+  it("keeps SQL NULL, empty text and empty bytea distinct for libpq") {
+    orm_error_t error;
+    orm_error_init(&error);
+    orm_owned_value input = {.kind = ORM_VALUE_NULL};
+    tstr encoded = NULL;
+    check_equal(orm_postgres_encode_value(&input, &encoded, &error), ORM_STATUS_OK);
+    check_null(encoded);
+    input.kind = ORM_VALUE_TEXT;
+    input.bytes = tstr_new_len(NULL, 0u);
+    check_not_null(input.bytes);
+    check_equal(orm_postgres_encode_value(&input, &encoded, &error), ORM_STATUS_OK);
+    check_not_null(encoded);
+    check_equal(tstr_len(encoded), (size_t)0u);
+    tstr_freep(&encoded);
+    input.kind = ORM_VALUE_BLOB;
+    check_equal(orm_postgres_encode_value(&input, &encoded, &error), ORM_STATUS_OK);
+    check_equal(encoded, "\\x");
+    tstr_freep(&encoded);
+    tstr_free(input.bytes);
+
+    input.bytes = tstr_dup_len("A\0B", 3u);
+    check_not_null(input.bytes);
+    check_equal(orm_postgres_encode_value(&input, &encoded, &error), ORM_STATUS_OK);
+    check_equal(encoded, "\\x410042");
+    tstr_freep(&encoded);
+    input.kind = ORM_VALUE_TEXT;
+    check_equal(orm_postgres_encode_value(&input, &encoded, &error), ORM_STATUS_INVALID_ARGUMENT);
+    check_null(encoded);
+    tstr_free(input.bytes);
+  }
+}
+
 spec("PostgreSQL native nonblocking progress") {
   (void)ttest_config__;
   static cflow_scheduler scheduler;

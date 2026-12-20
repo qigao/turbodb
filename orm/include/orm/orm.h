@@ -115,6 +115,24 @@ enum {
 
 typedef int32_t orm_order_t;
 enum { ORM_ORDER_ASCENDING = 0, ORM_ORDER_DESCENDING = 1 };
+typedef int32_t orm_assignment_op_t;
+enum { ORM_ASSIGN_SET = 0, ORM_ASSIGN_ADD, ORM_ASSIGN_SUBTRACT };
+typedef int32_t orm_join_kind_t;
+enum { ORM_JOIN_INNER = 0, ORM_JOIN_LEFT = 1 };
+typedef int32_t orm_aggregate_t;
+enum {
+  ORM_AGG_NONE = 0,
+  ORM_AGG_COUNT_ALL,
+  ORM_AGG_COUNT,
+  ORM_AGG_SUM_INT64,
+  ORM_AGG_SUM_DOUBLE,
+  ORM_AGG_AVG,
+  ORM_AGG_COUNT_DISTINCT,
+  ORM_AGG_MIN_INT64,
+  ORM_AGG_MIN_DOUBLE,
+  ORM_AGG_MAX_INT64,
+  ORM_AGG_MAX_DOUBLE
+};
 typedef int32_t orm_isolation_t;
 enum {
   ORM_ISOLATION_READ_UNCOMMITTED = 0,
@@ -131,7 +149,8 @@ typedef struct orm_async_result orm_async_result_t;
 typedef struct orm_transaction orm_transaction_t;
 typedef struct orm_metadata_snapshot orm_metadata_snapshot_t;
 typedef struct orm_execution_plan orm_execution_plan_t;
-typedef turbodb_string_view_t orm_string_view_t;
+/* Source compatibility for callers using the original view name. */
+typedef vstr orm_string_view_t;
 
 typedef turbodb_blob_t orm_blob_t;
 typedef turbodb_option_t orm_option_t;
@@ -139,7 +158,7 @@ typedef turbodb_option_t orm_option_t;
 typedef struct orm_config {
   uint32_t struct_size;
   uint32_t abi_version;
-  orm_string_view_t driver;
+  vstr driver;
   const orm_option_t *options;
   uint32_t option_count;
   uint32_t max_parameters;
@@ -157,9 +176,55 @@ typedef turbodb_value_data_t orm_value_data_t;
 typedef turbodb_value_t orm_value_t;
 
 typedef struct orm_key_part {
-  orm_string_view_t column;
+  vstr column;
   orm_value_t value;
 } orm_key_part_t;
+
+typedef struct orm_projection {
+  vstr column;
+  vstr alias;
+} orm_projection_t;
+
+/* The connector precedes the opening parentheses. Zero initialization is AND.
+ * An OR requires an enclosing group so later filters cannot change its scope. */
+typedef struct orm_predicate_group {
+  uint32_t join_or;
+  uint32_t opens;
+  uint32_t closes;
+} orm_predicate_group_t;
+
+typedef struct orm_condition {
+  vstr column;
+  orm_compare_t comparison;
+  orm_value_t value;
+  orm_predicate_group_t group;
+} orm_condition_t;
+
+/* Check one borrowed, unquoted identifier. Nonzero qualified permits dotted
+ * segments. Connection-specific query byte limits apply when building a plan. */
+static inline orm_status_t orm_identifier_status(vstr input,
+                                                 int qualified) {
+  enum { ORM_IDENTIFIER_SEGMENT_MAX_BYTES = 63u };
+  size_t index;
+  size_t segment_size = 0u;
+  if (input.data == NULL)
+    return ORM_STATUS_INVALID_ARGUMENT;
+  for (index = 0u; index < input.len; ++index) {
+    const unsigned char value = (unsigned char)input.data[index];
+    if (qualified && value == '.') {
+      if (segment_size == 0u)
+        return ORM_STATUS_INVALID_ARGUMENT;
+      segment_size = 0u;
+      continue;
+    }
+    if (!((value >= 'a' && value <= 'z') || (value >= 'A' && value <= 'Z') ||
+          value == '_' || (segment_size != 0u && value >= '0' && value <= '9')))
+      return ORM_STATUS_INVALID_ARGUMENT;
+    if (++segment_size > ORM_IDENTIFIER_SEGMENT_MAX_BYTES)
+      return ORM_STATUS_LIMIT_EXCEEDED;
+  }
+  return segment_size ? ORM_STATUS_OK : ORM_STATUS_INVALID_ARGUMENT;
+}
 
 typedef struct orm_flow_config {
   uint32_t struct_size;
@@ -168,6 +233,8 @@ typedef struct orm_flow_config {
   size_t scratch_bytes;
   size_t max_depth;
   size_t max_container_items;
+  /* Per owned buffer for plain rows, per row for a validated MessagePlan.
+   * Zero permits only empty payloads. */
   size_t max_buffer_bytes;
 } orm_flow_config_t;
 
@@ -199,6 +266,7 @@ typedef struct orm_object_flow_config {
   size_t scratch_bytes;
   size_t max_depth;
   size_t max_container_items;
+  /* Aggregate owned payload bytes per object row. Zero permits empty only. */
   size_t max_buffer_bytes;
 } orm_object_flow_config_t;
 
@@ -237,10 +305,10 @@ typedef struct orm_metadata_entry {
   /* Zero-based within one relation for ORM_METADATA_COLUMN entries. */
   uint32_t ordinal;
   uint32_t reserved;
-  orm_string_view_t catalog;
-  orm_string_view_t schema;
-  orm_string_view_t relation;
-  orm_string_view_t name;
+  vstr catalog;
+  vstr schema;
+  vstr relation;
+  vstr name;
 } orm_metadata_entry_t;
 
 #define ORM_METADATA_ENTRY_INIT \
@@ -272,10 +340,10 @@ typedef struct orm_execution_plan_node {
   orm_execution_plan_node_flags_t flags;
   uint64_t parent_index;
   uint64_t ordinal;
-  orm_string_view_t node_type;
-  orm_string_view_t relation;
-  orm_string_view_t index_name;
-  orm_string_view_t detail;
+  vstr node_type;
+  vstr relation;
+  vstr index_name;
+  vstr detail;
   double estimated_rows;
   double actual_rows;
   double startup_cost;
@@ -320,12 +388,21 @@ ORM_C_API orm_status_t ORM_C_CALL orm_connect(
  * close() is checked and does not consume the caller hold. It returns BUSY
  * without changing state while dependent Query/Transaction/Publisher/native
  * work exists. On success, native resources are closed and the held handle
- * remains valid for retain/close/release only; no new business work is admitted.
+ * remains valid for check/retain/close/release only. No new work is admitted.
  *
  * Legacy orm_disconnect() remains source/binary compatible and is equivalent
  * to releasing one caller hold. Cleanup may therefore be deferred until
  * already-admitted dependents complete.
  */
+/*
+ * Inspect a held connection without I/O, retaining it or reserving a slot.
+ * Returns OK for an open connection without a recorded terminal failure,
+ * INVALID_ARGUMENT for NULL, or INVALID_STATE otherwise. The optional
+ * initialized error receives the status and diagnostic. A successful check
+ * is a snapshot only. A later operation can still fail or report BUSY.
+ */
+ORM_C_API orm_status_t ORM_C_CALL
+orm_connection_check(orm_connection_t *connection, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL
 orm_connection_close(orm_connection_t *connection, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL
@@ -364,7 +441,7 @@ ORM_C_API orm_status_t ORM_C_CALL orm_metadata_snapshot_get(
  * provider detail until orm_execution_plan_destroy().
  */
 ORM_C_API orm_status_t ORM_C_CALL orm_query_explain(
-    orm_connection_t *connection, orm_string_view_t sql,
+    orm_connection_t *connection, vstr sql,
     orm_explain_mode_t mode, orm_execution_plan_t **out_plan,
     orm_error_t *error);
 ORM_C_API void ORM_C_CALL orm_execution_plan_destroy(
@@ -373,7 +450,7 @@ ORM_C_API orm_status_t ORM_C_CALL orm_execution_plan_mode(
     const orm_execution_plan_t *plan, orm_explain_mode_t *out_mode,
     orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_execution_plan_provider(
-    const orm_execution_plan_t *plan, orm_string_view_t *out_provider,
+    const orm_execution_plan_t *plan, vstr *out_provider,
     orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_execution_plan_node_count(
     const orm_execution_plan_t *plan, uint64_t *out_count,
@@ -382,25 +459,37 @@ ORM_C_API orm_status_t ORM_C_CALL orm_execution_plan_node(
     const orm_execution_plan_t *plan, uint64_t index,
     orm_execution_plan_node_t *out_node, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_execution_plan_raw_detail(
-    const orm_execution_plan_t *plan, orm_string_view_t *out_detail,
+    const orm_execution_plan_t *plan, vstr *out_detail,
     orm_error_t *error);
 
 
 ORM_C_API orm_status_t ORM_C_CALL orm_transaction_begin(
     orm_connection_t *connection, orm_isolation_t isolation,
     orm_transaction_t **out_transaction, orm_error_t *error);
+/*
+ * Inspect two caller-held handles without I/O, retaining them or reserving
+ * an execution slot. OK means the core sees an active transaction on this
+ * open connection. NULL handles return INVALID_ARGUMENT. A different parent,
+ * a failed connection or an inactive transaction returns INVALID_STATE.
+ * An in-progress transaction control operation returns BUSY. The optional
+ * initialized error receives the status and diagnostic. This snapshot does
+ * not guarantee admission of a later operation or probe the native session.
+ */
+ORM_C_API orm_status_t ORM_C_CALL orm_transaction_check(
+    orm_transaction_t *transaction, orm_connection_t *connection,
+    orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_transaction_commit(
     orm_transaction_t *transaction, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_transaction_rollback(
     orm_transaction_t *transaction, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_transaction_savepoint(
-    orm_transaction_t *transaction, orm_string_view_t name,
+    orm_transaction_t *transaction, vstr name,
     orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_transaction_rollback_to_savepoint(
-    orm_transaction_t *transaction, orm_string_view_t name,
+    orm_transaction_t *transaction, vstr name,
     orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_transaction_release_savepoint(
-    orm_transaction_t *transaction, orm_string_view_t name,
+    orm_transaction_t *transaction, vstr name,
     orm_error_t *error);
 /*
  * Checked transaction close is valid only after commit/rollback (or an
@@ -422,16 +511,20 @@ ORM_C_API void ORM_C_CALL orm_transaction_destroy(
     orm_transaction_t *transaction);
 
 ORM_C_API orm_status_t ORM_C_CALL orm_query_create(
-    orm_connection_t *connection, orm_string_view_t table,
+    orm_connection_t *connection, vstr table,
     orm_query_t **out_query, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_insert(
-    orm_connection_t *connection, orm_string_view_t table,
+    orm_connection_t *connection, vstr table,
     orm_query_t **out_query, orm_error_t *error);
+/* Structured UPDATE and DELETE require a successful where/where_key or
+ * explicit orm_query_all_rows before opening a command or executing it.
+ * An unspecified scope returns ORM_STATUS_INVALID_STATE without running SQL.
+ * The caller retains the query and may supply the missing scope. */
 ORM_C_API orm_status_t ORM_C_CALL orm_update(
-    orm_connection_t *connection, orm_string_view_t table,
+    orm_connection_t *connection, vstr table,
     orm_query_t **out_query, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_delete(
-    orm_connection_t *connection, orm_string_view_t table,
+    orm_connection_t *connection, vstr table,
     orm_query_t **out_query, orm_error_t *error);
 /*
  * Raw SQL accepts one-based ?N parameters as a portable spelling. SQL
@@ -440,7 +533,7 @@ ORM_C_API orm_status_t ORM_C_CALL orm_delete(
  * placeholders remain accepted.
  */
 ORM_C_API orm_status_t ORM_C_CALL orm_raw(
-    orm_connection_t *connection, orm_string_view_t sql,
+    orm_connection_t *connection, vstr sql,
     orm_query_t **out_query, orm_error_t *error);
 /*
  * As with connections, these functions require an existing valid caller hold.
@@ -458,21 +551,78 @@ ORM_C_API void ORM_C_CALL orm_query_destroy(orm_query_t *query);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_select_all(
     orm_query_t *query, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_add_column(
-    orm_query_t *query, orm_string_view_t column, orm_error_t *error);
-ORM_C_API orm_status_t ORM_C_CALL orm_query_set(
-    orm_query_t *query, orm_string_view_t column, orm_value_t value,
+    orm_query_t *query, vstr column, orm_error_t *error);
+/* Atomically set an empty or wildcard SELECT list to named columns. Every
+ * alias must be a unique single identifier. select_all resets the list. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_project(
+    orm_query_t *query, const orm_projection_t *columns, uint32_t count,
     orm_error_t *error);
+/* Add keys and numeric HAVING terms before projecting. Each call copies its
+ * inputs. Multiple terms combine with AND after grouping. COUNT_ALL alone
+ * takes an empty column. select_all clears grouping and HAVING as well. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_group_by(
+    orm_query_t *query, vstr column, orm_error_t *error);
+ORM_C_API orm_status_t ORM_C_CALL orm_query_having(
+    orm_query_t *query, orm_aggregate_t function, vstr column,
+    orm_compare_t comparison, orm_value_t value, orm_error_t *error);
+/* One function per projected column. ORM_AGG_NONE denotes a grouping key.
+ * COUNT_DISTINCT counts distinct non-NULL values of one column. MIN/MAX
+ * take numeric columns and return NULL when no non-NULL value is present.
+ * Choose the INT64 or DOUBLE variant for both projection and HAVING.
+ * Both arrays are borrowed until return. Failure preserves all prior clauses. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_project_aggregates(
+    orm_query_t *query, const orm_projection_t *columns, const orm_aggregate_t *functions,
+    uint32_t count, orm_error_t *error);
+/* Add an equality JOIN. left is qualified by a previously introduced
+ * table, right is a single column of the new table. All names are copied. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_join(
+    orm_query_t *query, orm_join_kind_t kind, vstr table,
+    vstr left, vstr right, orm_error_t *error);
+/* Each UPDATE target may be assigned once across set and adjust calls
+ * (ASCII case-insensitive). Repetition returns ORM_STATUS_INVALID_ARGUMENT. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_set(
+    orm_query_t *query, vstr column, orm_value_t value,
+    orm_error_t *error);
+/* Append column = column +/- amount to an UPDATE. Use ORM_ASSIGN_ADD or
+ * ORM_ASSIGN_SUBTRACT with a finite positive integer or double. Inputs are
+ * copied on success. Failure preserves earlier assignments. The database
+ * computes the result, so bound its range with WHERE or table constraints. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_adjust(
+    orm_query_t *query, vstr column, orm_assignment_op_t operation,
+    orm_value_t amount, orm_error_t *error);
+/* Mark a borrowed UPDATE or DELETE query for all rows. Repeating this is
+ * idempotent. Combining it with where/where_key in either order, or using
+ * it on other query kinds, returns ORM_STATUS_INVALID_STATE. A rejected
+ * mutation leaves the earlier scope intact. Does not execute the command. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_all_rows(
+    orm_query_t *query, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_where(
-    orm_query_t *query, orm_string_view_t column, orm_compare_t comparison,
+    orm_query_t *query, vstr column, orm_compare_t comparison,
     orm_value_t value, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_where_key(
     orm_query_t *query, const orm_key_part_t *parts, uint32_t part_count,
     orm_error_t *error);
+/* Append one nonempty, balanced SELECT condition with AND. Up to count - 1
+ * pairs of parentheses. Inputs are borrowed until return and copied as one
+ * mutation. Failure leaves existing predicates and the byte budget intact. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_where_group(
+    orm_query_t *query, const orm_condition_t *terms, uint32_t count,
+    orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_bind(
     orm_query_t *query, orm_value_t value, orm_error_t *error);
+/* SELECT only. order_by replaces all keys, then_by appends a new one
+ * (INVALID_STATE without a first key, INVALID_ARGUMENT for duplicates).
+ * The plan copies each column and holds at most max_columns order keys. */
 ORM_C_API orm_status_t ORM_C_CALL orm_query_order_by(
-    orm_query_t *query, orm_string_view_t column, orm_order_t order,
+    orm_query_t *query, vstr column, orm_order_t order,
     orm_error_t *error);
+ORM_C_API orm_status_t ORM_C_CALL orm_query_then_by(
+    orm_query_t *query, vstr column, orm_order_t order,
+    orm_error_t *error);
+/* Idempotent SELECT DISTINCT on the final projection. Every order key
+ * must be projected as an ordinary column or covered by select_all. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_distinct(
+    orm_query_t *query, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_set_limit(
     orm_query_t *query, uint64_t limit, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_set_offset(
@@ -530,7 +680,7 @@ ORM_C_API orm_status_t ORM_C_CALL orm_result_column_count(
  * than synthesizing a provider-specific label. The view lives with result. */
 ORM_C_API orm_status_t ORM_C_CALL orm_result_column_name(
     const orm_result_t *result, uint64_t column,
-    orm_string_view_t *out_name, orm_error_t *error);
+    vstr *out_name, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_result_affected_rows(
     const orm_result_t *result, uint64_t *out_count, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_result_is_null(
@@ -541,7 +691,7 @@ ORM_C_API orm_status_t ORM_C_CALL orm_result_value_kind(
     orm_value_kind_t *out_kind, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_result_get_text(
     const orm_result_t *result, uint64_t row, uint64_t column,
-    orm_string_view_t *out_value, orm_error_t *error);
+    vstr *out_value, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_result_get_blob(
     const orm_result_t *result, uint64_t row, uint64_t column,
     orm_blob_t *out_value, orm_error_t *error);
@@ -625,16 +775,27 @@ ORM_C_API orm_status_t ORM_C_CALL orm_query_open_validated_flow_in_transaction(
     const orm_flow_config_t *config,
     const struct DataBindMessagePlan *message_plan,
     cflow_publisher *out_publisher, orm_error_t *error);
+/* Open a native MessagePlan with an optional flat SQL column projection.
+ * config->row_shape is canonical. projection supplies physical field names
+ * in the same layout and order, or NULL for canonical SQL labels. Both
+ * descriptors and the plan are borrowed through Publisher destruction.
+ * transaction and async_config are mutually exclusive and may both be NULL.
+ * Invalid projections fail before opening the cursor. */
+ORM_C_API orm_status_t ORM_C_CALL orm_query_open_message_flow(
+    orm_query_t *query, orm_transaction_t *transaction,
+    const orm_flow_config_t *config, const DataBindMessagePlan *message_plan,
+    const cmeta_data_desc *projection, const orm_async_config_t *async_config,
+    cflow_publisher *out_publisher, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_open_command_flow(
     orm_query_t *query, cflow_publisher *out_publisher, orm_error_t *error);
 ORM_C_API orm_status_t ORM_C_CALL orm_query_open_command_flow_in_transaction(
     orm_query_t *query, orm_transaction_t *transaction,
     cflow_publisher *out_publisher, orm_error_t *error);
 
-static inline orm_string_view_t orm_view(const char *text) {
+static inline vstr orm_view(const char *text) {
   return turbodb_view(text);
 }
-static inline orm_string_view_t orm_view_tstr(tstr text) {
+static inline vstr orm_view_tstr(tstr text) {
   return turbodb_view_tstr(text);
 }
 static inline orm_value_t orm_null(void) {
@@ -667,7 +828,7 @@ static inline orm_value_t orm_blob_v(orm_blob_t input) {
 static inline orm_value_t orm_blob(const void *data, size_t size) {
   return turbodb_blob(data, size);
 }
-static inline orm_key_part_t orm_key_part(orm_string_view_t column,
+static inline orm_key_part_t orm_key_part(vstr column,
                                           orm_value_t value) {
   const orm_key_part_t part = {column, value};
   return part;

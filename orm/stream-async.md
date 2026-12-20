@@ -2,23 +2,46 @@
 
 ## 使用入口
 
-安装包提供 `<orm.hpp>` 与 `Orm::Cpp`。C 调用方使用 `<orm.h>`、
+Slate 客户端依赖 `orm_cpp` 并包含 `<orm.hpp>`。C 调用方使用 `<orm.h>`、
 `orm_query_open_async_flow()` 和 Salts CFlow Publisher/Subscription。
 
-C++ `query.open<Row>(shape)` 返回拥有查询的 Publisher；对右值 Publisher
-调用 `.pipe()`，可组合 `.filter(predicate).map(transform).take(count)`，
+C++ 通过 `orm::runtime` 加载指定路径的驱动，再用 `runtime.connect(config)`
+创建连接。用 `cmeta_reflect_value` 声明可写行，在一个源文件的全局作用域
+写 `ORM_BIND_ROW(Row)`。多文件共用行类型时，在公共头中写 `ORM_DECLARE_ROW(Row)`。
+绑定会把 CMeta 的字段复制、移动和销毁操作提供给 CFlow。订阅回调只在
+调用期间借用行，回调外保留数据需要按类型描述符复制并最终销毁。
+
+`std::move(query).open<Row>()` 返回拥有查询的 Publisher。手写描述符仍可用
+`std::move(query).open<Row>(shape)`，未绑定类型由调用方保证类型和生命周期一致。
+对右值 Publisher 调用 `.pipe()`，可组合 `.filter(predicate).map(transform).take(count)`，
 最后 `.subscribe(scheduler, subscriber)` 获得 `orm::subscription`。
 `request(n)` 增加下游需求；`cancel()` 停止交付；`close()` 释放执行资源。
-操作符在客户端执行，筛选不会改写 SQL。数据库端筛选仍通过查询构造接口表达。
+操作符在客户端执行，筛选不会改写 SQL。数据库端筛选使用
+[`where` 和成员谓词](readme.md#member-predicates-and-partial-updates)，在排序和分页前生效。
+
+对具名管道调用 `filter`、`map`、`take` 会原地修改并返回自身引用。
+临时管道或显式移动的管道按值返回，可以先保存再订阅。
+
+```cpp
+auto pipeline = std::move(rows).pipe().filter(predicate).map(transform).take(5);
+auto run = pipeline.subscribe(scheduler, subscriber);
+```
+
+订阅成功后由 `run` 持有执行状态。移动管道只转移所有权，图的地址保持稳定。
+在 `close()` 或移动赋值替换订阅前复制需要保留的 `error()` 文本。
 
 `filter` / `map` 接受 CFlow callable；自定义 Row 使用 Salts
 `cflow_function_typed_filter_projection_admit` / `cflow_function_typed_adapter_projection_admit`
 生成的 typed projection。输入、输出描述符与实际 Row 布局必须一致。
+对绑定行，在 `.pipe()` 转移所有权前用
+`cflow_publisher_output_type(rows.native_handle())` 取得带生命周期操作的类型。
+同类型的 `filter` 和 `map` 可直接用它声明输入和输出。
 失败的投影或订阅 admission 抛出 `orm::flow_error`；ORM admission 错误抛出
 `orm::status_error`。执行阶段错误通过 Subscriber 的 `on_error` 交付，并可从
 Subscription 的 `status()` / `error()` 读取。
 
-完整可编译示例见 [C++ 管道契约测试](tests/flow/sqlite/orm_cpp_flow_test.cpp)：
+驱动加载、跨文件绑定和链式查询见 [C++ 公开接口测试](tests/flow/sqlite/orm_public_ownership_cpp_test.cpp)。
+[C++ 管道契约测试](tests/flow/sqlite/orm_cpp_flow_test.cpp)
 包含 Row 描述符、typed filter/map、Subscriber、scheduler、需求和释放顺序。
 该文件由 `orm_cpp_flow_test` 与 `orm_owner_cpp_flow_test` 两个目标构建运行。
 
@@ -36,7 +59,8 @@ Subscription 的 `status()` / `error()` 读取。
 - `out`：必须为空；成功后拥有 Publisher，失败时不转移查询所有权。
 - `error`：通过 `orm_error_init()` 初始化，保留 admission 失败原因。
 
-C++ 对应 `.open_async<Row>(shape, async_config)`，之后使用相同的 `.pipe()`。
+C++ 已绑定行使用 `.open_async<Row>(async_config)`，显式描述符使用
+`.open_async<Row>(shape, async_config)`，之后使用相同的 `.pipe()`。
 建连和事务控制保留同步入口；当前异步入口不处理事务、写命令或自动重试。
 尚未实现异步查询的第三方驱动返回 `ORM_STATUS_UNSUPPORTED`。
 
@@ -103,12 +127,14 @@ WAIT 借用 CFlow waitable（唤醒后再推进），DONE 表示结果复制完�
 隔离该连接；不进行重放、自动重连或同步回退。
 
 Linux x64 CI 在现有 SDK job 中使用 runner 自带 MySQL、回环地址和强制
-TLS 的专用测试数据库，执行已有 `orm_mysql_driver_live` CTest。动态异步
-用例通过独立会话的 PROCESSLIST 证明慢 SELECT 已在服务器等待，然后推进
+TLS 的专用测试数据库，执行已有 `orm_mysql_driver_live` Slate 测试。动态异步
+用例在同一调度器上异步推进慢 SELECT 和独立会话的 PROCESSLIST 查询，
+避免观察连接的 TLS 握手阻塞被测查询。确认慢 SELECT 已在服务器等待后，推进
 另一个真实预处理查询，验证类型、NULL/BLOB、列名、取消后连接复用、空结果
 列数及真实超时的连接隔离。动态异步用例直接使用 CMeta 0.1.12 正式
 delayed owner scheduler（非虚拟时钟），验证回调线程归属、实际单调时钟
-deadline、关闭后定时任务全部回收；仍复用原有测试与 CI 任务。
+deadline、关闭后定时任务全部回收。测试使用 5 秒的 ORM 超时验证
+10 秒慢查询，连接读超时为 15 秒，避免传输层先结束被测操作。
 其他平台只声明其实际执行的常规测试与编译资格。
 
 ## 所有权、背压与关闭
@@ -150,10 +176,11 @@ SQLite 标准接口没有相同的非阻塞查询能力，因此选择隔离的 
 可能等待线程启动/退出。没有新增公共 ABI 字段或第三方依赖，仍使用现有资源限制。
 回滚 SQLite 功能可在调用处恢复同步 `open()`；存在活跃后台任务时必须先销毁对应订阅。
 
-宿主只接受 Driver ABI 2 与 `TurboDb.Driver` 契约版本 4，旧插件加载失败，
+宿主只接受 Driver ABI 3 与 `TurboDb.Driver` 契约版本 5，旧插件加载失败，
 不提供双 ABI 适配。连接操作表使用 `orm_driver_connection_ops_v2`，必须包含完整的
 `open_async_cursor` 字段；不支持异步的驱动可将回调设为 NULL。
-其他未改变布局的 DTO 保留 `_v1` 类型名，其 header 同样必须声明 Driver ABI 2。
+多列排序使用 `order_count` 和 `order_at`，去重使用 `ORM_DRIVER_PLAN_DISTINCT`。
+未改变布局的 DTO 可保留 `_v1` 类型名，其 header 同样必须声明 Driver ABI 3。
 类型名后缀表示布局版本，不代表宿主仍接受旧 Driver ABI。
 ORM 核心仍不链接数据库库，C++ 层不复制查询执行逻辑，也不新增外部依赖。
 

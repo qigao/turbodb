@@ -11,8 +11,7 @@
 #define TABLE(p) {(p), (uint32_t)sizeof(*(p)), 0u}
 
 typedef struct adapter_plan {
-  orm_driver_plan_meta_v1 meta;
-  orm_driver_ordering_v1 ordering;
+  orm_driver_plan_meta meta;
   orm_driver_assignment_v1 assignment;
 } adapter_plan;
 
@@ -44,7 +43,7 @@ typedef struct fake_transaction {
 } fake_transaction;
 
 static orm_status_t ORM_DRIVER_CALL plan_describe(
-    const void *context, orm_driver_plan_meta_v1 *out,
+    const void *context, orm_driver_plan_meta *out,
     orm_error_t *error) {
   (void)error;
   *out = ((const adapter_plan *)context)->meta;
@@ -56,14 +55,6 @@ static orm_status_t ORM_DRIVER_CALL plan_column(
     orm_driver_bytes_v1 *out, orm_error_t *error) {
   (void)context; (void)index; (void)out; (void)error;
   return ORM_STATUS_OUT_OF_RANGE;
-}
-
-static orm_status_t ORM_DRIVER_CALL plan_ordering(
-    const void *context, orm_driver_ordering_v1 *out,
-    orm_error_t *error) {
-  (void)error;
-  *out = ((const adapter_plan *)context)->ordering;
-  return ORM_STATUS_OK;
 }
 
 static orm_status_t ORM_DRIVER_CALL plan_assignment(
@@ -89,9 +80,9 @@ static orm_status_t ORM_DRIVER_CALL plan_parameter(
   return ORM_STATUS_OUT_OF_RANGE;
 }
 
-static const orm_driver_plan_metadata_ops_v1 plan_metadata_ops = {
-    H(orm_driver_plan_metadata_ops_v1),
-    plan_describe, plan_column, plan_ordering};
+static const orm_driver_plan_metadata_ops plan_metadata_ops = {
+    H(orm_driver_plan_metadata_ops),
+    plan_describe, plan_column, NULL};
 static const orm_driver_plan_value_ops_v1 plan_value_ops = {
     H(orm_driver_plan_value_ops_v1),
     plan_assignment, plan_predicate, plan_parameter};
@@ -112,21 +103,17 @@ static orm_driver_plan_view_v1 adapter_view(adapter_plan *plan) {
 
 static void adapter_plan_raw(adapter_plan *plan, const char *sql) {
   memset(plan, 0, sizeof(*plan));
-  plan->meta.header = (orm_driver_header_v1)H(orm_driver_plan_meta_v1);
+  plan->meta.header = (orm_driver_header_v1)H(orm_driver_plan_meta);
   plan->meta.kind = ORM_DRIVER_PLAN_RAW_SQL;
   plan->meta.raw_sql = (orm_driver_bytes_v1){sql, strlen(sql)};
-  plan->ordering.header =
-      (orm_driver_header_v1)H(orm_driver_ordering_v1);
 }
 
 static void adapter_plan_insert(adapter_plan *plan) {
   memset(plan, 0, sizeof(*plan));
-  plan->meta.header = (orm_driver_header_v1)H(orm_driver_plan_meta_v1);
+  plan->meta.header = (orm_driver_header_v1)H(orm_driver_plan_meta);
   plan->meta.kind = ORM_DRIVER_PLAN_INSERT;
   plan->meta.table = (orm_driver_bytes_v1){"items", 5u};
   plan->meta.assignment_count = 1u;
-  plan->ordering.header =
-      (orm_driver_header_v1)H(orm_driver_ordering_v1);
   plan->assignment.header =
       (orm_driver_header_v1)H(orm_driver_assignment_v1);
   plan->assignment.column = (orm_driver_bytes_v1){"value", 5u};
@@ -371,7 +358,7 @@ static orm_driver_connection_v1 connection(void) {
 
 spec("Driver backend DTO bridge") {
   it("rejects a previous Driver ABI on either the connection or its operation table") {
-    enum { PREVIOUS_DRIVER_ABI = 1u };
+    enum { PREVIOUS_DRIVER_ABI = ORM_DRIVER_ABI_VERSION - 1u };
     orm_driver_connection_v1 c = connection();
     const orm_driver_connection_ops_v2 *original = c.ops.data;
     orm_driver_connection_ops_v2 ops = *original;
@@ -387,7 +374,7 @@ spec("Driver backend DTO bridge") {
     original->destroy(c.context);
   }
 
-  it("requires the complete ABI 2 connection table even for synchronous capabilities") {
+  it("requires the complete connection table even for synchronous capabilities") {
     orm_driver_connection_v1 c = connection();
     const orm_driver_connection_ops_v2 *original = c.ops.data;
     orm_driver_connection_ops_v2 ops = *original;

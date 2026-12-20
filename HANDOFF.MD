@@ -1,5 +1,393 @@
 # 构建与性能排障记录
 
+## 首个过滤条件失败后误执行整表 UPDATE 或 DELETE
+
+若按表名创建的写命令在升级核心后返回 `ORM_STATUS_INVALID_STATE`，
+且错误信息包含 `all_rows`，先检查是否遗漏 `where` 或 `where_key`，
+以及调用方是否忽略了过滤条件的错误。失败的条件会撤回自身的修改。
+以前在 SQLite 内存表上，首个 `where` 收到空字符串指针后捕获异常
+再执行 `affected()`，两行都被修改。事务内无条件 `remove` 也删除了
+两行。两例在修复前均记录了 `expected 0 but got 2`。
+
+现在核心在命令 Publisher 打开和直接执行前检查同一个查询的条件列表。
+应修正过滤条件或停止执行。只有确认需要整表操作时才调用 C++ 的
+`all_rows()` 或 C 的 `orm_query_all_rows`。两者与过滤条件互斥，
+失败后先前的范围仍有效。原始 SQL 不受这个检查约束。旧程序升级
+核心也会遇到新检查，使用新符号的程序需要配套核心。
+
+Windows x64 `tests-mingw` 下，`orm_public_ownership_cpp` 验证误写被拒、
+复合键中途失败不残留条件、补充范围后可执行及事务回滚。
+`orm_public_ownership` 验证 C 直接执行和 Publisher、占用与关闭。
+`orm_owner_checked` 覆盖已被借用的查询拒绝修改。ORM 本地 59 项通过。
+
+## PostgreSQL 浮点参数跟随程序的小数点设置
+
+若同一条带浮点参数的查询只在使用逗号小数点的环境里失败，先检查
+`orm_postgres_encode_value` 的输出。修复前 `orm_postgres_async` 在
+Windows x64 `tests-mingw` 下复现了 `1.25` 变成 `1,25`。原先读取令牌
+指定 C 数值区域设置，写入时直接用 `snprintf`，依赖调用方的设置。
+
+`orm_text_format_double` 现在复用读取端的数值区域设置。Windows
+显式传入区域对象，POSIX 只在当前线程格式化期间切换并恢复。更新
+PostgreSQL 驱动即可，应用无需修改全局 `LC_NUMERIC`。本地
+`orm_postgres_async` 验证了小数点、调用方设置、负零、有限值边界
+和非有限数拒绝，`orm_postgres_flow` 验证了游标读取。两套使用本地
+编解码和模拟输入，未连接 PostgreSQL 服务器。
+
+## C++ 空字符串指针与 SQL NULL
+
+`const char *p = nullptr` 传入字符串列名的 `where` 时，旧的
+`detail::value(const char *)` 直接构造了零长度 TEXT。在 SQLite
+诊断用例中，`where("label", ORM_COMPARE_EQUAL, p)` 把空字符串行
+的分数从 1 改成了 9。`bind` 和 `set` 也曾接受空指针。现在三个入口、
+模型键和类型化谓词共用 `orm_model.hpp` 的 C 字符串转换，在形成视图
+前抛出 `ORM_STATUS_NULL_VALUE`。使用 `nullptr` 或 `orm_null()` 表示
+SQL NULL，用 `""` 或 `std::string_view{}` 表示空文本。旧调用方需
+重新编译。C 层已编码的零长度 TEXT 保持原语义。
+
+Windows x64 `tests-mingw` 下，`orm_public_ownership_cpp` 验证原值仍为
+1、拒绝空指针不消耗绑定位置或修改已有查询，以及显式 SQL NULL 和
+空文本各自只更新一行。
+
+Salts 的 `tstr` 是 `char *` 的别名，直接作为参数传入会按 C 字符串
+取长度。C++ 调用使用 `bind(tstr_to_v(s))` 或直接传入 `vstr`，C 调用
+使用 `orm_text_v(view)` 或 `turbodb_text_v(view)`。只对真实的 `tstr`
+调用 `tstr_to_v`。`orm_cpp_flow` 验证绑定后修改或释放原缓冲区，
+SQLite 仍收到含零字节的三字节文本。
+
+## 映射名切片与 CMeta 字段名
+
+若字段名来自较长缓冲区，直接把 `std::string_view::data()` 或 `vstr.data`
+交给 CMeta 会读到切片末尾之后。`orm::model` 借用静态视图。`model_plan` 按长度
+验证字段名，在首次遇到别名时为别名容器预留空间，持有以零结尾的
+副本，避免后续插入让 CMeta 保存的短字符串指针失效。C++ 常量映射
+直接写 `"name"` 或使用 `constexpr std::string_view`。已有 `vstr` 也能
+直接传入，C 运行时始终接收 `vstr`。`orm_public_ownership_cpp` 用带多余
+后缀的表名、成员名及两个列别名验证了查询与写入，并验证无效视图和
+超出字节预算的文本不会占用绑定位置。
+
+## 空范围或全 NULL 外键在连接关闭或事务结束后仍能加载
+
+`has_many` 和 `belongs_to` 在没有待查询的键时不会打开游标。C 或
+C++ 关闭连接或结束事务后，句柄仍可非空。仅检查连接时，空范围能
+接受其他连接的事务或已回滚事务，全 NULL 外键能接受经 C 接口提交
+的事务。修复前两个正式用例均复现了预期 `INVALID_STATE` 却返回成功。
+
+`orm_association.hpp` 在读取输入前按是否传入事务调用
+`orm_transaction_check` 或 `orm_connection_check`。事务检查先锁连接
+再锁事务，与关闭路径一致。核心对跨连接、终止性错误或已结束事务
+返回 `ORM_STATUS_INVALID_STATE`，对控制操作中的事务返回
+`ORM_STATUS_BUSY`。检查不调用驱动、不占执行名额。若 SQLite 已隐式
+回滚而核心尚未获知，仍须按原有契约确认回滚或释放事务。升级关联
+加载头文件时一起部署导出这两个符号的核心。
+
+Windows x64 `tests-mingw` 下，`orm_cpp_schema` 和 `orm_cpp_message`
+分别通过 35 和 26 个用例，含有效事务零查询和错误事务不消耗源查询。
+`orm_owner_race` 验证提交、回滚、保存点的回调窗口，`orm_owner_checked`
+与 `orm_owner_failure` 验证名额已满、提交结果未知和连接丢失的诊断。
+
+## Session 在连接关闭后仍能读取缓存，或提交失败后再次写入
+
+若 `db.close()` 成功后 `session.find` 还能命中缓存，检查核心与
+`orm_unit_of_work.hpp` 是否配套。关闭连接后，调用方持有的句柄仍可
+非空。`orm_connection_check` 在所有者锁内检查连接状态和终止性错误，
+不占用驱动，不检测尚未报告的断连。`close` 因待执行命令返回
+`ORM_STATUS_BUSY` 时，连接仍可用。连接丢失、提交结果未知或清理失败
+则会拒绝新的编辑操作。
+
+另一个触发条件是借用连接被移走，`commit()` 返回
+`ORM_STATUS_INVALID_STATE` 后又把连接移回。旧代码先检查连接再结束
+工作单元，第二次提交能写入旧队列。现在先结束编辑、清空索引并接管
+队列，再检查连接，异常路径也会释放命令。旧版调用方应在提交失败后
+立即丢弃该工作单元。提交结果未知时先核对数据库。
+
+Windows x64 `tests-mingw` 下，`orm_public_ownership_cpp` 修复前复现
+原值 10 被二次提交写为 11，以及关闭后空提交返回成功。修复后 49 个
+用例全部通过，覆盖 C 和 C++ 关闭、BUSY、失败后释放命令和对象寿命。
+`orm_owner_checked`、`orm_owner_failure` 与 `orm_owner_cleanup` 验证
+终止性错误的状态与诊断。
+
+## 布尔字段的集合条件无法接收 std::vector<bool>
+
+若 `field.not_in(std::vector<bool>{false})` 在模板匹配时报错，检查
+集合元素的判定方式。本地 LLVM MinGW 的 libc++ 解引用布尔向量的
+const 迭代器可能返回代理对象。直接用解引用结果推导类型时，
+`orm_public_ownership_cpp` 的合法布尔集合编译期断言失败。现在
+`orm_predicate.hpp` 以迭代器的 `value_type` 校验并读取元素，保留
+原生布尔和整数的类型边界。Windows x64 `tests-mingw` 的该套件
+通过 70 个用例，覆盖布尔向量查询及布尔与整数集合互传时的编译期拒绝。
+
+## ORM 布尔字段写入后读回失败
+
+先区分失败发生在模型映射还是游标取行。生成模型在查询前报
+`unsupported mapped field representation` 时，检查 IDL `bool` 的 CMeta
+描述符。SaltsUtils 生成的成员是 `uint8_t`，语义是 `salts.bool8.data`。
+使用更新后的 `orm_model.hpp` 重编译调用方，按描述符区分普通字节和
+布尔值。对可选字段写入零时仍要将 `field_state` 设为 `value`。
+
+SQLite 插入成功后，若 `rows.next` 报 `databind=6` 且路径指向布尔列，
+检查返回令牌。SQLite 和 MySQL 整数列返回整数，DataBind 要求布尔令牌。
+更新 ORM 核心后，类型化行按列名匹配目标，仅对 `CMETA_DATA_BOOL`
+转换整数 0 和 1。遇到其他值应核查实际存储类型和内容。动态查询仍可
+用 `orm_result_value_kind` 查看原始类型。
+
+Windows x64 `tests-mingw` 下，`orm_public_ownership_cpp` 和
+`orm_cpp_message` 分别复现过取行和建模失败。修复后两套测试分别通过
+45 和 24 个用例。`orm_mysql_cursor` 和 `orm_postgres_flow` 使用模拟
+数据源验证实际游标到类型化行的转换，未连接外部数据库。
+
+## 保存 C++ 查询管道时触发已删除的复制构造
+
+若 `auto pipeline = std::move(rows).pipe().take(n)` 报
+`call to deleted constructor of 'flow'`，检查编译时使用的 `orm_flow.hpp`。
+原来的 `take`、`filter` 和 `map` 对临时管道也返回左值引用，按值保存时
+会尝试复制，改用引用保存则会悬空。`orm::config` 的临时链也有同样的
+引用失效问题。更新头文件并一起重编译调用方，临时链按值保存，具名
+对象继续原地修改。旧头文件可先保存 `pipe()` 的返回值，再单独调用操作符。
+
+Windows x64 的 `tests-mingw` 下，修复前 `orm_cpp_flow` 的类型断言及
+保存管道编译失败。修复后 `orm_cpp_flow` 和 `orm_owner_cpp_flow` 各
+16 个用例通过，包含保存配置、移动带筛选和映射的管道及订阅后按需取行。
+
+## SQLite 原始 SQL 和结构化更新的影响行数
+
+若同一条业务更新使用 `db.raw(...).affected()` 返回 2，使用
+`db.update("events")...affected()` 返回 1，先检查触发器。
+`orm/backends/sqlite/backend.c` 的 `orm_sqlite_execute_impl` 对原始
+SQL 计算 `sqlite3_total_changes64` 的前后差值，结构化写入则取
+`sqlite3_changes64`。C++ 直接返回驱动计数。按更新目标行数做并发
+检查时使用结构化写入，并在同一事务内检查结果。
+
+Windows x64 的 `tests-mingw` 下，`orm_public_ownership_cpp` 验证了
+两种写法都只更新一行、各自触发一次审计写入，返回值依次为 2 和 1。
+
+## SQLite upsert 返回主键或空结果
+
+`affected()` 返回驱动报告的影响行数。需要生成的主键时，在同一条
+参数化写入中使用 `RETURNING`，按 CMeta 的成员名称给物理列起别名。
+确定返回一行时使用 `one<Account>(tx)`。若冲突分支的 `WHERE` 不满足，
+`first<Account>(tx)` 返回空句柄。`first` 在收到一行后可以提前结束。
+需要检查后续执行错误且允许零行时，通过 `open<Account>(tx)` 读取至
+结束并释放游标，再提交或回滚事务。收到主键时，调用方仍需确认提交结果。
+
+Windows x64 的 `tests-mingw` 下，`orm_cpp_schema` 用生成的唯一索引
+验证了插入和更新返回同一个主键、原值未变时没有返回行、回滚后记录消失。
+
+## ORM 单行读取的重复行与预算错误
+
+若 `one()` 在第二次读取时抛出 `orm::flow_error`，先检查驱动返回的错误、
+解码目标和 `max_result_rows`。例如 SQLite 在行数上限为 1 时读到第二行，
+会先报告预算超限。只有第二行也成功解码，才能以 `ORM_STATUS_CONSTRAINT`
+报告多行。`limit(1)` 会截断查询，无法验证原结果是否唯一。
+
+Windows x64 的 `tests-mingw` 下，`orm_cpp_schema` 验证了同一 JOIN 在该
+预算下用 `count()` 返回 4，改用投影的 `one()` 则报告读取失败。
+`orm_public_ownership_cpp` 另覆盖了第二行解码失败及正常的重复行。
+
+## ORM 翻页时重复读到上一页末行
+
+若已按唯一键排序，仍在下一页读到上一页末行，检查两次读取之间是否有
+新行排在已读行之前。`offset(n)` 在当前结果中跳过前 n 行。固定父键
+`account` 后，按 `sequence` 升序读取 10、20，再插入 5，`offset(2)`
+会读到 20、30。改用 `sequence > 20` 只读到 30。需要一致快照时仍须选择
+合适的事务隔离级别。JOIN 可能重复根表的键，应按最终结果判断唯一性。
+
+Windows x64 下运行 `slate test --preset tests-mingw --label local --filter orm_cpp_schema`
+验证了上述两种读取结果和 `limit(0)` 的空结果。
+
+## SQLite 事务已回滚但最终释放触发清理失败
+
+若触发器执行 `RAISE(ROLLBACK, ...)` 后进程报
+`ORM cleanup failed (9): SQLite transaction is no longer active`，检查驱动与
+ORM 对回滚归属的判断。此前命令失败时驱动清除了活动标志，最终释放时
+ORM 仍要求回滚，驱动把第二次请求当成清理失败。带 `RETURNING` 的语句还
+可能在游标取行时回滚，命令返回点无法覆盖这条路径。
+
+SQLite 驱动通过[回滚通知](https://www.sqlite.org/c3ref/commit_hook.html)
+解除当前事务与连接的关联，并在原句柄保留一次回滚确认。回调只改本地
+状态。显式回滚或最终释放消费确认，不向后续事务发送 SQL。普通 `ABORT`
+只撤销当前语句，实际清理失败仍按原有隔离策略上报。
+
+Windows x64 使用 `slate test --preset tests-mingw --label local --filter orm_public_ownership_cpp`
+在修复前复现了进程退出。修复后 32 个用例通过，覆盖原错误传播、游标回滚、
+过期句柄和语句级失败。另用 `orm_cpp_schema` 与 `orm_cpp_message` 在两个
+连接之间验证同列冲突、独立列合并、缓存和 SQL NULL 的原值条件。
+
+## ORM 生成表绑定的编译和链接诊断
+
+若 `select<Row>()` 报 `Missing ORM table mapping`，先检查调用点是否能看到
+`.orm.hpp` 或 `orm::model<Row>` 特化。单独声明行绑定只能让投影和显式查询
+识别结果类型。若表映射可见但编译报 `Missing ORM row binding`，检查共享头
+是否在包含映射前定义 `ORM_SQLITE_DECLARE_TABLE`。若缺失的是链接符号
+`row_data`，检查是否恰有一个源文件在首次包含共享头之前定义
+`ORM_SQLITE_BIND_TABLE`。生成头使用 `#pragma once`，再次包含不会补生成定义。
+旧模板需要重新生成映射，逐表声明和绑定仍可保留。
+
+在 Windows x64 的临时分支中，用 `slate test --preset tests-mingw --label local --filter orm_public_ownership_cpp`
+编译缺表、缺行绑定、缺表结构、缺子表外键元数据和给会话传入行值这五个
+错误调用，LLVM MinGW 分别输出预期的五条静态断言。`orm_checkout` 用逐表
+绑定和按表自动展开两种写法均通过。已移除临时用例和分支，`orm_cpp_schema`
+长期覆盖跨编译单元的声明与定义。其他编译器的报错格式未验证。
+
+## ORM 空指针主键和 SQLite 浮点参数
+
+若文本主键查找或删除误命中空字符串，检查实参在转换为 `vstr` 之前
+是否已经是空的 C 字符串指针。转换后长度为零，无法再区分空指针和
+显式的空文本视图。`checked_key_parts` 现在通过共用的 `detail::value`
+拒绝空字符串指针。用 `orm_cpp_message` 的复合键用例验证删除后空文本行
+仍存在，同时覆盖会话缓存命中与延迟删除。
+
+若 SQLite 的 REAL 列更新后意外变成 NULL，检查传入的 double 是否为
+NaN。SQLite 绑定 NaN 时可能成功返回并写入 NULL。驱动在
+`sqlite3_bind_double` 前拒绝该值。Windows x64 的 `tests-mingw` 下，
+`orm_public_ownership_cpp` 验证原值 3.5 保留，`orm_sqlite_plugin`
+验证返回 `ORM_STATUS_OUT_OF_RANGE`，同一连接仍能绑定显式 NULL。
+
+## Slate 在并行编译期间探测 LLVM MinGW 超时
+
+若 `tests-mingw` 报 `no usable toolchain`，且具体错误是固定路径的
+`clang.exe exited with state timed_out and status -1`，保留失败日志，
+用同一路径执行 `--version` 并计时。一次 Windows x64 安装验证中，
+有其他编译进程运行时该命令耗时 4624 ms，编译结束后降到 65 ms，
+两次都返回 Clang 23.1.4。耗时变化提示可能有负载竞争，不能据此
+断定所有工具链错误都是超时。
+
+确认同一编译器恢复正常后，用原 preset 和参数重新执行安装。本次
+`slate install --preset tests-mingw --target orm_cpp --prefix out/tests-mingw/orm-unit-of-work-stage`
+安装 39 个文件，抽查的 10 个头文件及生成模板与源码哈希一致。
+若版本探测本身失败或超时持续，保留失败状态并排查该工具链。
+
+## SQLite 外键结构一致但按名称加载关联失败
+
+若 `sqlite_schema_diff` 返回空，而 `belongs_to` 或 `has_many` 指定
+外键名后返回 `ORM_STATUS_INVALID_ARGUMENT`，检查生成的 `*.orm.hpp`
+是否保留了 `db_foreign_key` 的第一个参数。SQLite 的
+`pragma_foreign_key_list` 只提供列对、目标表和动作等信息，无法还原
+约束名。用匹配的 `orm/schema/sqlite_model.mustache` 和 SaltsUtils
+`salts-idlc` 重新生成映射，确认 `sql_constraint_name` 已写入
+`foreign_keys()`。Windows x64 的 `tests-mingw` 下，`orm_cpp_schema`
+验证了同表双外键 `payer` 和 `payee` 可分别匹配，省略名称时拒绝歧义。
+
+## 远程 MySQL 用例报告未观察到慢查询
+
+`orm_mysql_driver_live` 报 `MySQL server did not observe the dispatched delayed SELECT`
+时，先区分客户端等待 TLS 握手和服务端执行 `SLEEP`。旧用例在唯一的调度线程上
+同步查询 PROCESSLIST，查询返回前无法推进被观察的连接。通过 SSH 隧道访问
+MySQL 8.4.13 时，改为异步后的首次确认耗时 2150 毫秒，已超过原先的 1 秒窗口。
+若前序步骤已经失败，后续 B 库的 100 仍是初始值，尚未执行加 10 的写命令。
+
+现在慢查询和观察查询由同一个调度器推进，最多同时占用两个操作。
+测试的 ORM 超时为 5 秒，慢查询为 10 秒，连接读超时为 15 秒。
+这能区分 ORM 主动隔离连接和传输层先报 `CNet connection failed`。
+生产超时设置不变。Windows x64 `tests-mingw` 通过
+`slate test --preset tests-mingw --label e2e --filter orm_mysql_driver_live`
+验证服务端实际等待、取消复用、超时隔离及带条件的算术更新和回滚。
+重跑前要恢复两个测试库的初始数据，完整原生测试另需
+[MySQL 测试表](orm/readme.md#build-and-test)。
+
+## MySQL 整数聚合与插件链接
+
+MySQL 整数 SUM 在二进制行中可以是 NEWDECIMAL 字节。普通 DECIMAL
+按文本传递，只有计划声明为 `ORM_AGG_SUM_INT64` 的列才交给
+`orm_text_token_sint` 做有符号范围校验。游标创建时复制列标记，避免异步
+取行时引用已释放的驱动计划。
+
+若静态游标测试通过而插件链接报 `undefined symbol: orm_text_token_sint`，
+检查插件自身的源文件清单。该内部符号不在核心公开导出中。与 PostgreSQL
+插件一样编入 `orm/src/flow/orm_text_token.c`，独立编译游标的正式 e2e
+目标同样声明该源码。Windows x64 的 `tests-mingw` 下，`orm_mysql_cursor`
+验证计划销毁后读取负数和拒绝越界值，重新链接插件后 `orm_cpp_message`
+通过 9 个用例、79 条断言。
+
+## 普通 UPDATE 正常，加减操作报 ABI 不匹配
+
+若驱动可加载，普通 `set` 成功，只有 `increment` 或 `decrement`
+在读取计划时报 `ORM_STATUS_ABI_MISMATCH`，核对插件是否支持
+`ORM_DRIVER_PLAN_ARITHMETIC`。旧驱动桥不识别该标志。带此标志时，
+每个 `assignment_at` 都要传入 `orm_driver_adjustment` 的首成员地址，
+并将头部大小设为完整结构体大小。混合命令中的普通赋值也需要完整大小。
+只传前缀会丢失加减方向，宿主会拒绝该请求。
+
+使用同一轮头文件构建并部署核心和驱动，保留 Driver ABI 3 和
+`TurboDb.Driver` 契约 5。Windows x64 `tests-mingw` 的
+`orm_driver_plan_view` 验证短输出被拒绝，`orm_driver_backend_bridge`
+验证缺失或错误的操作、重复列和无效数值均不会生成可执行计划。
+
+## 多列排序升级后，驱动在加载阶段报契约版本不匹配
+
+若 `orm_runtime_load_driver` 返回 `ORM_STATUS_ABI_MISMATCH`，错误包含
+`TurboDb.Driver contract version mismatch`，先核对实际加载的插件路径。
+多列排序用 `order_count` 和 `order_at` 取代单个 `ordering` 回调，
+查询计划布局已变。即使应用只做单列查询，也要用同一批头文件重新构建、
+部署核心和所有驱动。当前组合为 Driver ABI 3、`TurboDb.Driver` 契约 5，
+应用 C ABI 仍为 4。仅修改插件声明的版本会让宿主按错误布局读取计划。
+`tests-mingw` 下的 `orm_runtime_registry` 已验证旧契约被拒绝且驱动未注册，
+`orm_driver_backend_adapter` 已验证旧连接和操作表 ABI 被拒绝。
+
+## 投影到没有表映射的 DataBind 消息
+
+若普通查询成功，投影或 JOIN 在驱动的 `describe` 返回
+`ORM_STATUS_ABI_MISMATCH`，检查驱动是否为 `orm_driver_select_meta`
+提供了完整输出空间。只读旧前缀会丢失 JOIN 数量，宿主会拒绝该请求。
+按同一批头文件构建驱动和宿主。旧前缀拒绝及连接顺序已通过
+`orm_driver_plan_view` 和 `orm_driver_backend_bridge` 验证。
+
+生成的结果消息可以没有 `db_table`。读取 presence 和 null 位时使用
+MessagePlan 的原始 CMeta 字段顺序，避免实例化要求表映射的
+`mapping_for<Row>()`。Windows x64 上运行
+`slate test --preset tests-mingw --label local --filter orm_cpp_message`
+通过 8 个用例、70 条断言，含左连接未匹配、约束失败和异步复制。
+
+## DataBind 默认值和可空字段的生成模式
+
+SaltsUtils 0.1.18 在仅指定 `--lang c --output` 时会拒绝带默认值的
+Contract-only NativeSourceIR。需要 MessagePlan 的模型使用同一份 schema
+和 `--source-output` 生成拥有资源的 C 记录与 codec，在所属目标中编译
+生成的 C 源。该源直接调用 `cserde_writer_finish`，需要在目标中显式声明
+`cserde`。只依赖 `orm_cpp` 和 `data_bind` 会在链接时丢失该符号。
+
+普通 CMeta 字段的生命周期不涵盖 DataBind 的 presence 和 null 位图。
+用 `ORM_DECLARE_MESSAGE` 和 `ORM_BIND_MESSAGE` 绑定生成类型，避免复制或
+移动后丢失显式 NULL。Windows x64 的
+`slate test --preset tests-mingw --label local --filter orm_cpp_message`
+已通过 6 个用例、51 条断言，覆盖真实 SQLite 插件、默认值、事务与异步订阅。
+
+## SaltsUtils 生成行的 CMeta 绑定和复合主键
+
+使用 SaltsUtils 0.1.18 的 `salts-idlc --lang c` 时，生成的
+`*_native_cmeta_bind` 提供 VIEW。ORM 行需要 `*_native_cmeta_value_bind`
+提供的 VALUE 生命周期。生成的描述符指向绑定对象的内部字段，初始化后复制
+绑定对象会使这些指针仍指向原对象。用 `ORM_DECLARE_DATABIND_ROW` 在共享头声明，
+在一个源文件中用 `ORM_BIND_DATABIND_ROW` 完成原位绑定。
+
+如果手写映射换成生成映射后按键查询返回空行，检查参数顺序。手写映射使用
+CMeta 字段顺序，生成映射使用 `db_primary_key(order)`。运行
+`slate test --preset tests-mingw --label local --filter orm_cpp_schema`
+已验证顺序相反的两个键，以及游标释放后仍可读取和销毁的文本、字节字段。
+
+## 带 OR 的查询在驱动读取条件时报 ABI 不匹配
+
+如果普通查询成功，带 OR 的查询在 `predicate_at` 返回
+`ORM_STATUS_ABI_MISMATCH`，先核对 `ORM_DRIVER_PLAN_GROUPED` 和输出结构大小。
+分组查询需要 `orm_driver_grouped_predicate` 的完整大小，仅读取旧前缀会丢失
+连接方式与括号。同步部署支持分组的核心和驱动，保留普通查询的原始布局。
+`orm_driver_plan_view` 和 `orm_driver_backend_bridge` 已覆盖前缀过短和括号不平衡，
+`orm_public_ownership_cpp` 已通过真实 SQLite 插件验证分组后追加主键的结果。
+
+## ORM 反射行能直接读取，但 CFlow 订阅失败
+
+在 CMeta 0.1.17 中，`cmeta_reflect_value` 为 DataDesc 提供字段级生命周期，
+生成的存储 TypeDesc 却没有 traits。直接 `next` 可以解码，订阅时 CFlow
+还需要复制、移动和销毁行。用 `ORM_BIND_ROW(Row)` 在一个源文件中定义绑定，
+共享头只写 `ORM_DECLARE_ROW(Row)`。这让所有调用方使用同一份生命周期操作，
+避免按字节复制 `tstr` 等拥有资源的字段。
+
+静态测试中的 `connection(config)` 可使用测试工厂。验证共享库时，用
+`orm::runtime` 显式加载 SQLite 插件并连接。通过
+`slate test --preset tests-mingw --label local --filter orm_cpp_flow`
+验证了异步交付和订阅关闭后保留的文本，改用过滤器 `orm_public_ownership_cpp`
+验证了真实插件、跨文件行绑定和连接释放顺序。
+
 ## Linux GCC ARM64 与 Windows MSVC 编辑器构建
 
 [首次扩展矩阵](https://github.com/qigao/turbodb/actions/runs/49044275124)中，

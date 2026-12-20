@@ -269,6 +269,10 @@ static void require_rejected_admission(void) {
   orm_error_init(&error);
   check_equal(orm_transaction_close(fixture.transaction, &error), ORM_STATUS_BUSY);
   check_equal(orm_connection_close(fixture.connection, &error), ORM_STATUS_BUSY);
+  /* The worker holds the native slot. An open-state snapshot never needs it. */
+  check_equal(orm_connection_check(fixture.connection, &error), ORM_STATUS_OK);
+  check_equal(orm_transaction_check(fixture.transaction, fixture.connection, &error), ORM_STATUS_BUSY);
+  check_equal(error.status, ORM_STATUS_BUSY);
   check_equal(orm_query_open_command_flow_in_transaction(
       fixture.query, fixture.transaction, &fixture.publisher, &error), ORM_STATUS_BUSY);
   check_false(cflow_publisher_valid(&fixture.publisher));
@@ -285,6 +289,8 @@ static void check_control(race_operation operation) {
   signal_flag(&fixture.permit_return);
   check_true(await(&fixture.completed));
   check_equal(fixture.operation_status, ORM_STATUS_OK);
+  check_equal(orm_transaction_check(fixture.transaction, fixture.connection, NULL),
+              operation == RACE_SAVEPOINT ? ORM_STATUS_OK : ORM_STATUS_INVALID_STATE);
   check_equal(read_counter(&fixture.destroy_calls), 0u);
 }
 
@@ -366,6 +372,8 @@ spec("native owner cross-thread admission and callback completion") {
     orm_error_init(&error);
     start_native(RACE_DESTROY, true);
     check_equal(orm_transaction_close(fixture.transaction, &error), ORM_STATUS_BUSY);
+    check_equal(orm_transaction_check(fixture.transaction, fixture.connection, &error),
+                ORM_STATUS_INVALID_STATE);
     drop_transaction();
     check_equal(parent_dependents(), (uint32_t)2u);
     signal_flag(&fixture.permit_native);

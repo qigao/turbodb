@@ -25,9 +25,15 @@ typedef struct mysql_cursor_config_t {
   size_t max_columns;
   size_t max_metadata_bytes;
   size_t max_row_bytes;
+  /* Borrowed only during cursor creation. */
+  const struct orm_query_plan *projection;
 } mysql_cursor_config_t;
 
-#define MYSQL_CURSOR_CONFIG_INIT(max_rows_, max_result_bytes_, max_columns_,                                  max_metadata_bytes_, max_row_bytes_)           { sizeof(mysql_cursor_config_t), MYSQL_CURSOR_CONFIG_ABI_VERSION,              (max_rows_), (max_result_bytes_), (max_columns_),                            (max_metadata_bytes_), (max_row_bytes_) }
+#define MYSQL_CURSOR_CONFIG_INIT(max_rows_, max_result_bytes_, max_columns_, \
+                                 max_metadata_bytes_, max_row_bytes_)       \
+  { sizeof(mysql_cursor_config_t), MYSQL_CURSOR_CONFIG_ABI_VERSION,          \
+    (max_rows_), (max_result_bytes_), (max_columns_),                        \
+    (max_metadata_bytes_), (max_row_bytes_), NULL }
 
 /*
  * Success moves source ownership into out_cursor and clears source.

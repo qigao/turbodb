@@ -1,5 +1,5 @@
 {
-  "include": ["backends/module.json", "tests/module.json"],
+  "include": ["backends/module.json", "examples/module.json", "tests/module.json"],
   "targets": {
     "turbo_orm": {
       "kind": "shared",
@@ -61,11 +61,11 @@
         ]
       },
       "public": {
-        "deps": ["turbodb_types", "salts", "cmeta_cflow"],
+        "deps": ["turbodb_types", "salts", "cmeta_cflow", "cserde"],
         "includeDirs": ["include/orm"]
       },
       "private": {
-        "deps": ["cserde", "data_bind", "cmeta_plugin", "cmeta_cstl"],
+        "deps": ["data_bind", "cmeta_plugin", "cmeta_cstl"],
         "includeDirs": ["src/abi", "src/flow", "src/sql", "src/driver", "src/runtime"],
         "defines": {
           "ORM_C_BUILD": null,
@@ -77,6 +77,12 @@
       },
       "install": {
         "packageDeps": true,
+        "assets": [
+          {
+            "from": "schema/sqlite_model.mustache",
+            "to": "share/turbodb/orm"
+          }
+        ],
         "headers": [
           {
             "from": "include/orm/orm.h",
@@ -84,6 +90,38 @@
           },
           {
             "from": "include/orm/orm.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_model.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_message.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_schema.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_association.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_unit_of_work.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_session.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_predicate.hpp",
+            "to": "include/shared/orm"
+          },
+          {
+            "from": "include/orm/orm_projection.hpp",
             "to": "include/shared/orm"
           },
           {

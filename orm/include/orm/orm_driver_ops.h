@@ -104,7 +104,7 @@ typedef struct orm_driver_connection_ops_v2 {
   orm_driver_open_cursor_fn open_cursor;
   orm_driver_command_fn execute_command;
   orm_driver_begin_fn begin_transaction;
-  /* ABI 2 requires this field's storage. NULL means no async support. */
+  /* The field must be present. NULL means no async support. */
   orm_driver_open_async_cursor_fn open_async_cursor;
 } orm_driver_connection_ops_v2;
 typedef struct orm_driver_transaction_ops_v1 {

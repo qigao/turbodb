@@ -1,0 +1,78 @@
+{
+  "targets": {
+    "orm_checkout_example": {
+      "kind": "executable",
+      "when": { "native": true },
+      "sources": { "files": ["checkout.cpp"] },
+      "private": {
+        "deps": ["orm_cpp"],
+        "includeDirs": ["$builddir/orm-checkout"]
+      },
+      "variants": [
+        {
+          "when": { "driver": ["gcc", "clang", "llvm-mingw"] },
+          "preTasks": [
+            {
+              "name": "checkout_native",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/checkout.schema", "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-checkout/checkout.data.h"],
+              "args": ["$moduledir/checkout.schema", "--lang", "c",
+                       "--output", "$builddir/orm-checkout/checkout.data.h"]
+            },
+            {
+              "name": "checkout_ddl",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/checkout.schema", "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-checkout/checkout.sqlite.sql"],
+              "args": ["$moduledir/checkout.schema", "--lang", "sqlite",
+                       "--output", "$builddir/orm-checkout/checkout.sqlite.sql"]
+            },
+            {
+              "name": "checkout_mapping",
+              "program": "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/checkout.schema", "$root/orm/schema/sqlite_model.mustache",
+                         "${envPath:SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-checkout/checkout.orm.hpp"],
+              "args": ["$moduledir/checkout.schema", "--lang", "sqlite",
+                       "--template", "$root/orm/schema/sqlite_model.mustache",
+                       "--output", "$builddir/orm-checkout/checkout.orm.hpp"]
+            }
+          ]
+        },
+        {
+          "when": { "driver": "msvc" },
+          "preTasks": [
+            {
+              "name": "checkout_native",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/checkout.schema", "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-checkout/checkout.data.h"],
+              "args": ["$moduledir/checkout.schema", "--lang", "c",
+                       "--output", "$builddir/orm-checkout/checkout.data.h"]
+            },
+            {
+              "name": "checkout_ddl",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/checkout.schema", "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-checkout/checkout.sqlite.sql"],
+              "args": ["$moduledir/checkout.schema", "--lang", "sqlite",
+                       "--output", "$builddir/orm-checkout/checkout.sqlite.sql"]
+            },
+            {
+              "name": "checkout_mapping",
+              "program": "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}",
+              "inputs": ["$moduledir/checkout.schema", "$root/orm/schema/sqlite_model.mustache",
+                         "${envPath:TURBODB_MSVC_SALTS_UTILS_ROOT}/bin/salts-idlc${host:exe}"],
+              "outputs": ["$builddir/orm-checkout/checkout.orm.hpp"],
+              "args": ["$moduledir/checkout.schema", "--lang", "sqlite",
+                       "--template", "$root/orm/schema/sqlite_model.mustache",
+                       "--output", "$builddir/orm-checkout/checkout.orm.hpp"]
+            }
+          ]
+        }
+      ],
+      "runtimeDeps": ["turbodb_driver_sqlite"]
+    }
+  }
+}

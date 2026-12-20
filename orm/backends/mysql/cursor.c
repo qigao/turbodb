@@ -1,5 +1,7 @@
 #include "cursor.h"
 #include "orm_async_wait.h"
+#include "orm_internal.h"
+#include "orm_text_token.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -17,6 +19,8 @@ typedef struct mysql_cursor_state_t {
   int cancel_requested;
   int terminal;
   char error_message[ORM_C_ERROR_MESSAGE_CAPACITY];
+  size_t projection_size;
+  unsigned char *integer_sums;
 } mysql_cursor_state_t;
 
 static void mysql_cursor_set_error(
@@ -29,6 +33,53 @@ static void mysql_cursor_set_error(
                      ? ""
                      : (message != NULL ? message
                                         : "MySQL cursor error"));
+}
+
+static orm_status_t mysql_cursor_allocate(const mysql_cursor_config_t *config,
+    mysql_cursor_state_t **out, orm_error_t *error) {
+  const orm_query_plan *plan = config->projection;
+  const size_t count = plan && orm_plan_aggregated(plan) ? vec_size(&plan->columns) : 0u;
+  if (count > config->max_columns || count > SIZE_MAX - sizeof(mysql_cursor_state_t)) {
+    mysql_cursor_set_error(error, ORM_STATUS_LIMIT_EXCEEDED, "MySQL projection exceeds bounds");
+    return ORM_STATUS_LIMIT_EXCEEDED;
+  }
+  mysql_cursor_state_t *state = calloc(1u, sizeof(*state) + count);
+  if (!state) {
+    mysql_cursor_set_error(error, ORM_STATUS_OUT_OF_MEMORY, "allocate MySQL cursor");
+    return ORM_STATUS_OUT_OF_MEMORY;
+  }
+  state->config = *config;
+  state->config.projection = NULL;
+  state->projection_size = count;
+  state->integer_sums = (unsigned char *)(state + 1);
+  for (size_t i = 0; i < count; ++i) {
+    const orm_select_column *item = vec_at_const(&plan->columns, i);
+    state->integer_sums[i] = item->function == ORM_AGG_SUM_INT64;
+  }
+  *out = state;
+  return ORM_STATUS_OK;
+}
+
+/* SUM(integer) arrives as exact decimal bytes. Keep ordinary DECIMAL fields
+ * as text and reject out-of-range sums before publishing the row. */
+static orm_status_t mysql_cursor_convert_sums(mysql_cursor_state_t *state) {
+  if (state->projection_size && state->projection_size != state->rows.column_count)
+    return ORM_STATUS_TYPE_ERROR;
+  for (size_t i = 0; i < state->projection_size; ++i) {
+    if (!state->integer_sums[i]) continue;
+    mysql_binary_value_t *value = &state->rows.values[i];
+    if (value->kind == MYSQL_BINARY_VALUE_NULL || value->kind == MYSQL_BINARY_VALUE_SINT64)
+      continue;
+    if (value->kind != MYSQL_BINARY_VALUE_BYTES ||
+        (value->mysql_type != MYSQL_FIELD_TYPE_NEWDECIMAL && value->mysql_type != MYSQL_FIELD_TYPE_DECIMAL))
+      return ORM_STATUS_TYPE_ERROR;
+    cserde_token token;
+    if (orm_text_token_sint(value->data.bytes.data, value->data.bytes.length, &token) != CSERDE_OK)
+      return ORM_STATUS_OUT_OF_RANGE;
+    value->kind = MYSQL_BINARY_VALUE_SINT64;
+    value->data.sint64_value = token.value.sint;
+  }
+  return ORM_STATUS_OK;
 }
 
 static int mysql_cursor_source_valid(const mysql_cursor_source_t *source) {
@@ -179,6 +230,13 @@ static orm_row_cursor_step mysql_cursor_next(
     return result;
   }
 
+  result.status = mysql_cursor_convert_sums(state);
+  if (result.status != ORM_STATUS_OK) {
+    state->terminal = 1;
+    result.kind = ORM_ROW_CURSOR_ERROR;
+    result.message = "invalid MySQL integer aggregate result";
+    return result;
+  }
   reader_status = mysql_cursor_row_store_reader(&state->rows, out_row);
   if (reader_status != CSERDE_OK) {
     state->terminal = 1;
@@ -258,13 +316,14 @@ orm_status_t mysql_cursor_start_async(orm_row_cursor *out,
     mysql_cursor_set_error(error, ORM_STATUS_INVALID_ARGUMENT, "invalid async MySQL cursor");
     return ORM_STATUS_INVALID_ARGUMENT;
   }
-  mysql_cursor_state_t *state = calloc(1u, sizeof(*state));
-  if (state == NULL || !orm_async_wait_init(&state->wait, async_config)) {
+  mysql_cursor_state_t *state = NULL;
+  orm_status_t allocation = mysql_cursor_allocate(config, &state, error);
+  if (allocation != ORM_STATUS_OK) return allocation;
+  if (!orm_async_wait_init(&state->wait, async_config)) {
     free(state);
     mysql_cursor_set_error(error, ORM_STATUS_OUT_OF_MEMORY, "allocate async MySQL cursor");
     return ORM_STATUS_OUT_OF_MEMORY;
   }
-  state->config = *config;
   state->async = *source;
   state->async_owner = owner;
   source->context = NULL;
@@ -304,13 +363,8 @@ orm_status_t mysql_cursor_start(
     return ORM_STATUS_INVALID_ARGUMENT;
   }
 
-  state = (mysql_cursor_state_t *)calloc(1u, sizeof(*state));
-  if (state == NULL) {
-    mysql_cursor_set_error(
-        error, ORM_STATUS_OUT_OF_MEMORY,
-        "allocate MySQL cursor");
-    return ORM_STATUS_OUT_OF_MEMORY;
-  }
+  orm_status_t allocation = mysql_cursor_allocate(config, &state, error);
+  if (allocation != ORM_STATUS_OK) return allocation;
 
   wire_status = mysql_cursor_row_store_init(
       &state->rows, columns, column_count,
@@ -330,7 +384,6 @@ orm_status_t mysql_cursor_start(
   }
 
   state->source = *source;
-  state->config = *config;
   source->ops = NULL;
   source->context = NULL;
 

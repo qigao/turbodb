@@ -13,7 +13,7 @@ using driver_create_type = orm_status_t (ORM_DRIVER_CALL *)(
     void *, const orm_config_t *, const orm_driver_limits_v1 *,
     orm_driver_connection_v1 *, orm_error_t *);
 
-static_assert(ORM_DRIVER_INTERFACE_CONTRACT_VERSION == 4u,
+static_assert(ORM_DRIVER_INTERFACE_CONTRACT_VERSION == 5u,
               "TurboDb.Driver contract version drift");
 static_assert(std::is_standard_layout<TurboDb_Driver>::value,
               "Driver interface must keep C layout");
