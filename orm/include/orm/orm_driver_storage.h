@@ -43,26 +43,26 @@ extern "C" {
  */
 #define ORM_DRIVER_STORAGE_LIMIT_CONFIGURED UINT64_MAX
 
-typedef struct orm_driver_storage_capabilities_v1 {
-  orm_driver_header_v1 header;
+typedef struct orm_driver_storage_capabilities {
+  orm_driver_header header;
   uint64_t capabilities;
   uint64_t max_batch_operations;
   uint64_t max_batch_bytes;
   uint64_t max_progress_metadata_bytes;
   uint64_t max_checkpoint_chunk_bytes;
   uint64_t max_restore_chunk_bytes;
-} orm_driver_storage_capabilities_v1;
+} orm_driver_storage_capabilities;
 
 #define ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT                              \
   {                                                                            \
-    { (uint32_t)sizeof(orm_driver_storage_capabilities_v1),                    \
+    { (uint32_t)sizeof(orm_driver_storage_capabilities),                       \
       ORM_DRIVER_STORAGE_ABI_VERSION },                                         \
     UINT64_C(0), UINT64_C(0), UINT64_C(0), UINT64_C(0),                        \
     UINT64_C(0), UINT64_C(0)                                                    \
   }
 
 static inline int orm_driver_storage_capabilities_valid(
-    const orm_driver_storage_capabilities_v1 *storage) {
+    const orm_driver_storage_capabilities *storage) {
   uint64_t caps;
   if (storage == NULL ||
       storage->header.struct_size < sizeof(*storage) ||

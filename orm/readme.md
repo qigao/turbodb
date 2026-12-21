@@ -2142,9 +2142,33 @@ their own meanings; Plugin epoch numbers do not renumber those DTOs.
 The ORM driver boundary accepts only **Driver ABI 3** and **`TurboDb.Driver`
 contract 5**. Rebuild and deploy the core and all drivers together. Older
 plugins fail admission with `ORM_STATUS_ABI_MISMATCH`, including for queries
-without sorting. The application C ABI remains 4. `orm_driver_connection_ops_v2`
+without sorting. The application C ABI remains 4. `orm_driver_connection_ops`
 must contain the complete operation table, including a nullable
 `open_async_cursor` callback.
+
+#### Driver type names after 0.1.17
+
+Driver SDK types now have a single spelling for each layout. Remove the
+numeric suffix from driver struct tags, typedefs and forward declarations.
+For example, use `orm_driver_connection`, `orm_driver_connection_ops` and
+`orm_driver_plan_view`. Both former interface aliases map to
+`orm_driver_interface`, and both vtable aliases map to
+`orm_driver_interface_vtable`. These are the CMeta-generated `TurboDb_Driver`
+and `TurboDb_Driver_vtable` types. No legacy typedefs are provided.
+
+This is a source change for driver authors. Structure layouts, calling
+conventions and CMeta identity atoms are unchanged. Reflection displays
+the new C type names. Use the ABI and contract constants for validation.
+The ABI checks the structures exchanged with the host, while the contract
+identifies the interface published by a plugin. A spelling change requires
+no new version of either. Rebuild any C++ code that exposes the renamed
+types in its own signatures. To roll back, restore the previous source and
+SDK together. Application queries and stored data need no migration.
+
+The shared library no longer exports the private `orm_connect_with_factory_v1`
+symbol. Programs that linked it must publish the custom backend as a
+`TurboDb.Driver` plugin, load it with `orm_runtime_load_driver` and connect
+with `orm_runtime_connect`. Relink those programs before deploying the new core.
 
 #### Migrating driver plans
 
@@ -2154,8 +2178,7 @@ require two ways to read the same list. Client-side sorting or deduplication
 would require reading beyond the requested page and buffering rows.
 The driver renders both clauses in SQL before LIMIT and OFFSET.
 
-* Replace `orm_driver_plan_meta_v1` and `orm_driver_plan_metadata_ops_v1`
-  with `orm_driver_plan_meta` and `orm_driver_plan_metadata_ops`.
+* Use `orm_driver_plan_meta` and `orm_driver_plan_metadata_ops`.
   Read `ORM_DRIVER_PLAN_DISTINCT` from `flags` and validate `order_count`
   against `max_columns`. Both apply only to SELECT.
 * Replace the single `ordering` callback and `present` field with

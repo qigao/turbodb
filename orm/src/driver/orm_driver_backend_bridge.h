@@ -17,8 +17,8 @@ extern "C" {
  * dereferenced or retained.
  */
 orm_status_t orm_driver_backend_plan_materialize(
-    const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *limits,
+    const orm_driver_plan_view *view,
+    const orm_driver_limits *limits,
     orm_query_plan *out_plan,
     orm_error_t *error);
 
@@ -30,10 +30,10 @@ void orm_driver_backend_plan_destroy(orm_query_plan *plan);
  * implementation and all native database handles remain module-local.
  */
 orm_status_t orm_driver_backend_connection_create(
-    orm_backend_factory_v1 factory,
+    orm_backend_factory factory,
     const orm_config_t *config,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out_connection,
+    const orm_driver_limits *limits,
+    orm_driver_connection *out_connection,
     orm_error_t *error);
 
 #ifdef __cplusplus

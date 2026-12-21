@@ -4,16 +4,20 @@
 #include <type_traits>
 
 using driver_create_type = orm_status_t (ORM_DRIVER_CALL *)(
-    void *, const orm_config_t *, const orm_driver_limits_v1 *,
-    orm_driver_connection_v1 *, orm_error_t *);
+    void *, const orm_config_t *, const orm_driver_limits *,
+    orm_driver_connection *, orm_error_t *);
 using driver_execution_models_type =
     uint64_t (ORM_DRIVER_CALL *)(void *);
 using driver_storage_capabilities_type =
-    const orm_driver_storage_capabilities_v1 *(ORM_DRIVER_CALL *)(void *);
+    const orm_driver_storage_capabilities *(ORM_DRIVER_CALL *)(void *);
 
-static_assert(std::is_standard_layout<TurboDb_Driver>::value,
+static_assert(std::is_same<orm_driver_interface, TurboDb_Driver>::value,
+              "ORM must use the CMeta driver interface directly");
+static_assert(std::is_same<orm_driver_interface_vtable, TurboDb_Driver_vtable>::value,
+              "ORM must use the CMeta driver vtable directly");
+static_assert(std::is_standard_layout<orm_driver_interface>::value,
               "Driver interface must keep C layout");
-static_assert(std::is_standard_layout<TurboDb_Driver_vtable>::value,
+static_assert(std::is_standard_layout<orm_driver_interface_vtable>::value,
               "Driver vtable must keep C layout");
 static_assert(
     std::is_same<decltype(static_cast<TurboDb_Driver_vtable *>(nullptr)->create),

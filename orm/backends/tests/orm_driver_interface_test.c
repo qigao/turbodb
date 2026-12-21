@@ -15,10 +15,10 @@ const cmeta_interface_desc *orm_driver_interface_peer_b(void);
 CMETA_INTERFACE(TurboDb_Driver_Wrong, ORM_DRIVER_WRONG_METHODS);
 
 static unsigned create_calls;
-static const orm_driver_storage_capabilities_v1 fixture_storage =
+static const orm_driver_storage_capabilities fixture_storage =
     ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT;
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 fixture_storage_capabilities(void *self) {
   return self == &create_calls ? &fixture_storage : NULL;
 }
@@ -30,8 +30,8 @@ static uint64_t ORM_DRIVER_CALL fixture_execution_models(void *self) {
 
 static orm_status_t ORM_DRIVER_CALL fixture_create(
     void *self, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out_connection, orm_error_t *error) {
+    const orm_driver_limits *limits,
+    orm_driver_connection *out_connection, orm_error_t *error) {
   unsigned *calls = (unsigned *)self;
   if (calls == NULL || config == NULL || limits == NULL ||
       out_connection == NULL || error == NULL)
@@ -116,8 +116,8 @@ int main(void) {
       .storage_capabilities = fixture_storage_capabilities};
   TurboDb_Driver driver = TurboDb_Driver_bind(&create_calls, &vtable);
   orm_config_t config = {0};
-  orm_driver_limits_v1 limits = {0};
-  orm_driver_connection_v1 connection = {0};
+  orm_driver_limits limits = {0};
+  orm_driver_connection connection = {0};
   orm_error_t error = {0};
 
   REQUIRE(TurboDb_Driver_valid(&driver));
@@ -187,7 +187,7 @@ int main(void) {
   REQUIRE(cmeta_plugin_manifest_validate(&manifest) ==
          CMETA_PLUGIN_UNSUPPORTED_ABI);
 
-  orm_driver_storage_capabilities_v1 invalid = fixture_storage;
+  orm_driver_storage_capabilities invalid = fixture_storage;
   invalid.capabilities = ORM_DRIVER_STORAGE_CAP_AMBIGUOUS_COMMIT;
   REQUIRE(!orm_driver_storage_capabilities_valid(&invalid));
   invalid = fixture_storage;

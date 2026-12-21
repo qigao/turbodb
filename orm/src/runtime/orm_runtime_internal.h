@@ -21,7 +21,7 @@ typedef struct orm_runtime_driver {
   orm_runtime_id canonical;
   uint64_t capabilities;
   uint64_t execution_models;
-  orm_driver_storage_capabilities_v1 storage;
+  orm_driver_storage_capabilities storage;
   uint8_t bundle_id[ORM_DRIVER_BUNDLE_ID_BYTES];
 } orm_runtime_driver;
 

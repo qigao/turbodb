@@ -4,8 +4,8 @@
 
 static orm_status_t ORM_DRIVER_CALL bad_contract_create(
     void *self, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out_connection, orm_error_t *error) {
+    const orm_driver_limits *limits,
+    orm_driver_connection *out_connection, orm_error_t *error) {
   (void)self;
   (void)config;
   (void)limits;
@@ -19,10 +19,10 @@ static orm_status_t ORM_DRIVER_CALL bad_contract_create(
   return ORM_STATUS_UNSUPPORTED;
 }
 
-static const orm_driver_storage_capabilities_v1 bad_contract_storage =
+static const orm_driver_storage_capabilities bad_contract_storage =
     ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT;
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 bad_contract_storage_capabilities(void *self) {
   return self != NULL ? &bad_contract_storage : NULL;
 }

@@ -10,8 +10,8 @@ static_assert(std::is_same<orm_option_t, turbodb_option_t>::value,
               "ORM options must share the canonical DTO");
 
 using driver_create_type = orm_status_t (ORM_DRIVER_CALL *)(
-    void *, const orm_config_t *, const orm_driver_limits_v1 *,
-    orm_driver_connection_v1 *, orm_error_t *);
+    void *, const orm_config_t *, const orm_driver_limits *,
+    orm_driver_connection *, orm_error_t *);
 
 static_assert(ORM_DRIVER_INTERFACE_CONTRACT_VERSION == 5u,
               "TurboDb.Driver contract version drift");

@@ -24,7 +24,7 @@ static orm_status_t bridge_result(orm_error_t *error, orm_status_t status,
   return status;
 }
 
-static int bridge_header_valid(const orm_driver_header_v1 *header,
+static int bridge_header_valid(const orm_driver_header *header,
                                size_t known_bytes) {
   return header != NULL &&
          header->abi_version == ORM_DRIVER_ABI_VERSION &&
@@ -40,7 +40,7 @@ static orm_status_t bridge_size(uint64_t value, size_t *out,
   return ORM_STATUS_OK;
 }
 
-static orm_status_t bridge_limits(const orm_driver_limits_v1 *input,
+static orm_status_t bridge_limits(const orm_driver_limits *input,
                                   orm_limits *out,
                                   orm_error_t *error) {
   size_t max_parameters = 0u;
@@ -90,7 +90,7 @@ static orm_status_t bridge_limits(const orm_driver_limits_v1 *input,
   return ORM_STATUS_OK;
 }
 
-static orm_status_t bridge_copy_bytes(orm_driver_bytes_v1 input,
+static orm_status_t bridge_copy_bytes(orm_driver_bytes input,
                                       size_t max_bytes, int reject_nul,
                                       tstr *out, orm_error_t *error,
                                       const char *role) {
@@ -111,7 +111,7 @@ static orm_status_t bridge_copy_bytes(orm_driver_bytes_v1 input,
   return ORM_STATUS_OK;
 }
 
-static orm_status_t bridge_copy_identifier(orm_driver_bytes_v1 input,
+static orm_status_t bridge_copy_identifier(orm_driver_bytes input,
                                            size_t max_bytes, int qualified,
                                            tstr *out, orm_error_t *error,
                                            const char *role) {
@@ -128,7 +128,7 @@ static void bridge_owned_value_destroy(orm_owned_value *value) {
   memset(value, 0, sizeof(*value));
 }
 
-static orm_status_t bridge_expression(orm_aggregate_t function, orm_driver_bytes_v1 column,
+static orm_status_t bridge_expression(orm_aggregate_t function, orm_driver_bytes column,
     size_t max_bytes, tstr *out, orm_error_t *error) {
   if (!orm_expression_valid(function, column.size))
     return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "invalid Driver aggregate");
@@ -136,7 +136,7 @@ static orm_status_t bridge_expression(orm_aggregate_t function, orm_driver_bytes
   return bridge_copy_identifier(column, max_bytes, 1, out, error, "invalid Driver expression");
 }
 
-static orm_status_t bridge_value(const orm_driver_value_v1 *input,
+static orm_status_t bridge_value(const orm_driver_value *input,
                                  orm_query_plan *plan,
                                  const orm_limits *limits,
                                  orm_owned_value *out,
@@ -263,12 +263,12 @@ static orm_status_t bridge_init_plan(orm_query_plan *plan,
 }
 
 static orm_status_t bridge_validate_table(
-    orm_driver_table_v1 table, size_t known_bytes,
+    orm_driver_table table, size_t known_bytes,
     void *out_ops, orm_error_t *error, const char *role) {
   if (table.reserved != 0u || table.data == NULL ||
       table.bytes < known_bytes || table.bytes > ORM_DRIVER_DESCRIPTOR_MAX_BYTES)
     return bridge_result(error, ORM_STATUS_ABI_MISMATCH, role);
-  orm_driver_header_v1 header;
+  orm_driver_header header;
   memcpy(&header, table.data, sizeof(header));
   if (!bridge_header_valid(&header, known_bytes) || header.struct_size > table.bytes)
     return bridge_result(error, ORM_STATUS_ABI_MISMATCH, role);
@@ -340,12 +340,12 @@ static orm_status_t bridge_validate_shape(const orm_driver_plan_meta *meta,
 }
 
 orm_status_t orm_driver_backend_plan_materialize(
-    const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *driver_limits,
+    const orm_driver_plan_view *view,
+    const orm_driver_limits *driver_limits,
     orm_query_plan *out_plan,
     orm_error_t *error) {
   orm_driver_plan_metadata_ops metadata;
-  orm_driver_plan_value_ops_v1 values;
+  orm_driver_plan_value_ops values;
   orm_driver_aggregate_meta details = {0};
   orm_driver_select_meta *description = &details.selection;
   orm_driver_aggregate_ops aggregate_ops = {0};
@@ -378,7 +378,7 @@ orm_status_t orm_driver_backend_plan_materialize(
     return bridge_result(error, ORM_STATUS_ABI_MISMATCH, "missing Driver metadata accessor");
   const bool extended = metadata.header.struct_size >= sizeof(*select_ops);
   const bool full = metadata.header.struct_size >= sizeof(aggregate_ops);
-  description->meta.header = (orm_driver_header_v1){
+  description->meta.header = (orm_driver_header){
       full ? sizeof(details) : extended ? sizeof(*description) : sizeof(description->meta),
       ORM_DRIVER_ABI_VERSION};
   status = metadata.describe(view->context, &description->meta, error);
@@ -455,7 +455,7 @@ orm_status_t orm_driver_backend_plan_materialize(
   out_plan->offset = meta.offset;
 
   for (uint64_t i = 0u; i < meta.column_count; ++i) {
-    orm_driver_bytes_v1 column = {NULL, 0u};
+    orm_driver_bytes column = {NULL, 0u};
     orm_select_column owned = {0};
     status = metadata.column_at(view->context, i, &column, error);
     if (status == ORM_STATUS_OK && aggregated)
@@ -463,7 +463,7 @@ orm_status_t orm_driver_backend_plan_materialize(
     if (status == ORM_STATUS_OK)
       status = bridge_expression(owned.function, column, limits.max_query_bytes, &owned.name, error);
     if (status == ORM_STATUS_OK && aliased) {
-      orm_driver_bytes_v1 alias = {NULL, 0u};
+      orm_driver_bytes alias = {NULL, 0u};
       status = select_ops->alias_at(view->context, i, &alias, error);
       if (status == ORM_STATUS_OK)
         status = bridge_copy_identifier(alias, limits.max_query_bytes, 0,
@@ -484,7 +484,7 @@ orm_status_t orm_driver_backend_plan_materialize(
   for (uint64_t i = 0u; i < description->join_count; ++i) {
     orm_driver_join input = {0};
     orm_join owned = {0};
-    input.header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_join);
+    input.header = (orm_driver_header)BRIDGE_HEADER(orm_driver_join);
     status = select_ops->join_at(view->context, i, &input, error);
     if (status == ORM_STATUS_OK &&
         (!bridge_header_valid(&input.header, sizeof(input)) || input.reserved))
@@ -510,7 +510,7 @@ orm_status_t orm_driver_backend_plan_materialize(
   }
 
   for (uint64_t i = 0; i < details.group_count; ++i) {
-    orm_driver_bytes_v1 input = {0};
+    orm_driver_bytes input = {0};
     tstr key = NULL;
     status = aggregate_ops.group_at(view->context, i, &input, error);
     if (status == ORM_STATUS_OK)
@@ -528,10 +528,10 @@ orm_status_t orm_driver_backend_plan_materialize(
 
   for (uint64_t i = 0; i < details.having_count; ++i) {
     orm_driver_having input = {0};
-    orm_driver_predicate_v1 *term = &input.predicate;
+    orm_driver_predicate *term = &input.predicate;
     orm_predicate owned = {0};
-    term->header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_having);
-    term->value.header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
+    term->header = (orm_driver_header)BRIDGE_HEADER(orm_driver_having);
+    term->value.header = (orm_driver_header)BRIDGE_HEADER(orm_driver_value);
     status = aggregate_ops.having_at(view->context, i, &input, error);
     if (status == ORM_STATUS_OK && (!bridge_header_valid(&term->header, sizeof(input)) ||
         input.reserved || term->reserved || !bridge_header_valid(&term->value.header, sizeof(term->value))))
@@ -561,13 +561,13 @@ orm_status_t orm_driver_backend_plan_materialize(
   const bool arithmetic = (meta.flags & ORM_DRIVER_PLAN_ARITHMETIC) != 0u;
   for (uint64_t i = 0u; i < meta.assignment_count; ++i) {
     orm_driver_adjustment dto = {0};
-    orm_driver_assignment_v1 *input = &dto.assignment;
+    orm_driver_assignment *input = &dto.assignment;
     const uint32_t bytes = arithmetic ? sizeof(dto) : sizeof(*input);
     orm_assignment owned = {0};
     if (arithmetic) dto.operation = -1;
-    input->header = (orm_driver_header_v1){bytes, ORM_DRIVER_ABI_VERSION};
+    input->header = (orm_driver_header){bytes, ORM_DRIVER_ABI_VERSION};
     input->value.header =
-        (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
+        (orm_driver_header)BRIDGE_HEADER(orm_driver_value);
     status = values.assignment_at(view->context, i, input, error);
     if (status == ORM_STATUS_OK &&
         (!bridge_header_valid(&input->header, bytes) || dto.reserved ||
@@ -613,12 +613,12 @@ orm_status_t orm_driver_backend_plan_materialize(
   orm_group_state groups = {0};
   for (uint64_t i = 0u; i < meta.predicate_count; ++i) {
     orm_driver_grouped_predicate dto = {0};
-    orm_driver_predicate_v1 *input = &dto.predicate;
+    orm_driver_predicate *input = &dto.predicate;
     const uint32_t bytes = out_plan->has_groups ? sizeof(dto) : sizeof(*input);
     orm_predicate owned;
-    input->header = (orm_driver_header_v1){bytes, ORM_DRIVER_ABI_VERSION};
+    input->header = (orm_driver_header){bytes, ORM_DRIVER_ABI_VERSION};
     input->value.header =
-        (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
+        (orm_driver_header)BRIDGE_HEADER(orm_driver_value);
     memset(&owned, 0, sizeof(owned));
     status = values.predicate_at(view->context, i, input, error);
     if (status == ORM_STATUS_OK &&
@@ -655,11 +655,11 @@ orm_status_t orm_driver_backend_plan_materialize(
   }
 
   for (uint64_t i = 0u; i < meta.raw_parameter_count; ++i) {
-    orm_driver_value_v1 input;
+    orm_driver_value input;
     orm_owned_value owned;
     memset(&input, 0, sizeof(input));
     input.header =
-        (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_value_v1);
+        (orm_driver_header)BRIDGE_HEADER(orm_driver_value);
     memset(&owned, 0, sizeof(owned));
     status = values.raw_parameter_at(view->context, i, &input, error);
     if (status == ORM_STATUS_OK)
@@ -675,7 +675,7 @@ orm_status_t orm_driver_backend_plan_materialize(
 
   for (uint64_t i = 0; i < meta.order_count; ++i) {
     orm_driver_ordering input = {0};
-    input.header = (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_ordering);
+    input.header = (orm_driver_header)BRIDGE_HEADER(orm_driver_ordering);
     status = metadata.order_at(view->context, i, &input, error);
     if (status != ORM_STATUS_OK) goto fail;
     if (!bridge_header_valid(&input.header, sizeof(input)) || input.reserved) {
@@ -789,14 +789,14 @@ static void bridge_transaction_dispose(
 }
 
 static orm_status_t bridge_driver_limits(
-    const orm_driver_limits_v1 *input, orm_limits *out,
+    const orm_driver_limits *input, orm_limits *out,
     orm_error_t *error) {
   return bridge_limits(input, out, error);
 }
 
 static orm_status_t bridge_step_begin(
-    orm_driver_step_v1 *step, orm_error_t *error) {
-  orm_driver_header_v1 header;
+    orm_driver_step *step, orm_error_t *error) {
+  orm_driver_header header;
   if (step == NULL)
     return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT,
                          "missing Driver cursor step output");
@@ -811,7 +811,7 @@ static orm_status_t bridge_step_begin(
 
 static orm_status_t ORM_DRIVER_CALL bridge_cursor_next(
     void *context, cserde_reader *reader,
-    orm_driver_step_v1 *out_step, orm_error_t *error) {
+    orm_driver_step *out_step, orm_error_t *error) {
   bridge_cursor *wrapper = (bridge_cursor *)context;
   orm_status_t status = bridge_step_begin(out_step, error);
   if (status != ORM_STATUS_OK)
@@ -905,8 +905,8 @@ static orm_status_t ORM_DRIVER_CALL bridge_cursor_column_count(
   return bridge_result(error, status, NULL);
 }
 
-static const orm_driver_cursor_ops_v1 bridge_cursor_ops = {
-    BRIDGE_HEADER(orm_driver_cursor_ops_v1),
+static const orm_driver_cursor_ops bridge_cursor_ops = {
+    BRIDGE_HEADER(orm_driver_cursor_ops),
     bridge_cursor_next,
     bridge_cursor_cancel,
     bridge_cursor_destroy,
@@ -915,7 +915,7 @@ static const orm_driver_cursor_ops_v1 bridge_cursor_ops = {
 
 static orm_status_t bridge_wrap_cursor(
     orm_row_cursor *cursor, orm_query_plan *plan,
-    orm_driver_cursor_v1 *out, orm_error_t *error) {
+    orm_driver_cursor *out, orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
   if (cursor == NULL || plan == NULL || out == NULL ||
       !bridge_row_cursor_valid(cursor))
@@ -935,18 +935,18 @@ static orm_status_t bridge_wrap_cursor(
   wrapper->plan = plan;
   memset(cursor, 0, sizeof(*cursor));
   out->header =
-      (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_cursor_v1);
+      (orm_driver_header)BRIDGE_HEADER(orm_driver_cursor);
   out->context = wrapper;
-  out->ops = (orm_driver_table_v1) {
+  out->ops = (orm_driver_table) {
       &bridge_cursor_ops, (uint32_t)sizeof(bridge_cursor_ops), 0u};
   return bridge_result(error, ORM_STATUS_OK, NULL);
 }
 
 static orm_status_t bridge_backend_open_cursor(
     orm_backend *backend,
-    const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *driver_limits,
-    orm_driver_cursor_v1 *out,
+    const orm_driver_plan_view *view,
+    const orm_driver_limits *driver_limits,
+    orm_driver_cursor *out,
     const orm_async_config_t *async_config,
     orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
@@ -1000,8 +1000,8 @@ static orm_status_t bridge_backend_open_cursor(
 
 static orm_status_t bridge_backend_execute_command(
     orm_backend *backend,
-    const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *driver_limits,
+    const orm_driver_plan_view *view,
+    const orm_driver_limits *driver_limits,
     uint64_t *affected_rows,
     orm_error_t *error) {
   if (affected_rows != NULL) *affected_rows = 0u;
@@ -1030,9 +1030,9 @@ static orm_status_t bridge_backend_execute_command(
 
 static orm_status_t bridge_transaction_open_cursor_impl(
     bridge_transaction *wrapper,
-    const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *driver_limits,
-    orm_driver_cursor_v1 *out,
+    const orm_driver_plan_view *view,
+    const orm_driver_limits *driver_limits,
+    orm_driver_cursor *out,
     orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
   if (wrapper == NULL ||
@@ -1077,8 +1077,8 @@ static orm_status_t bridge_transaction_open_cursor_impl(
 
 static orm_status_t bridge_transaction_execute_impl(
     bridge_transaction *wrapper,
-    const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *driver_limits,
+    const orm_driver_plan_view *view,
+    const orm_driver_limits *driver_limits,
     uint64_t *affected_rows,
     orm_error_t *error) {
   if (affected_rows != NULL) *affected_rows = 0u;
@@ -1109,16 +1109,16 @@ static orm_status_t bridge_transaction_execute_impl(
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_transaction_open_cursor(
-    void *context, const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_cursor_v1 *out, orm_error_t *error) {
+    void *context, const orm_driver_plan_view *view,
+    const orm_driver_limits *limits,
+    orm_driver_cursor *out, orm_error_t *error) {
   return bridge_transaction_open_cursor_impl(
       (bridge_transaction *)context, view, limits, out, error);
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_transaction_execute_command(
-    void *context, const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *limits,
+    void *context, const orm_driver_plan_view *view,
+    const orm_driver_limits *limits,
     uint64_t *affected_rows, orm_error_t *error) {
   return bridge_transaction_execute_impl(
       (bridge_transaction *)context, view, limits, affected_rows, error);
@@ -1148,7 +1148,7 @@ static orm_status_t ORM_DRIVER_CALL bridge_transaction_rollback(
 
 static orm_status_t bridge_transaction_savepoint_call(
     bridge_transaction *wrapper,
-    orm_driver_bytes_v1 name,
+    orm_driver_bytes name,
     orm_status_t (*callback)(void *, vstr, orm_error_t *),
     orm_error_t *error) {
   if (wrapper == NULL ||
@@ -1166,7 +1166,7 @@ static orm_status_t bridge_transaction_savepoint_call(
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_transaction_savepoint(
-    void *context, orm_driver_bytes_v1 name, orm_error_t *error) {
+    void *context, orm_driver_bytes name, orm_error_t *error) {
   bridge_transaction *wrapper = (bridge_transaction *)context;
   return bridge_transaction_savepoint_call(
       wrapper, name,
@@ -1176,7 +1176,7 @@ static orm_status_t ORM_DRIVER_CALL bridge_transaction_savepoint(
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_transaction_rollback_to_savepoint(
-    void *context, orm_driver_bytes_v1 name, orm_error_t *error) {
+    void *context, orm_driver_bytes name, orm_error_t *error) {
   bridge_transaction *wrapper = (bridge_transaction *)context;
   return bridge_transaction_savepoint_call(
       wrapper, name,
@@ -1186,7 +1186,7 @@ static orm_status_t ORM_DRIVER_CALL bridge_transaction_rollback_to_savepoint(
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_transaction_release_savepoint(
-    void *context, orm_driver_bytes_v1 name, orm_error_t *error) {
+    void *context, orm_driver_bytes name, orm_error_t *error) {
   bridge_transaction *wrapper = (bridge_transaction *)context;
   return bridge_transaction_savepoint_call(
       wrapper, name,
@@ -1202,8 +1202,8 @@ static void ORM_DRIVER_CALL bridge_transaction_destroy(void *context) {
   free(wrapper);
 }
 
-static const orm_driver_transaction_ops_v1 bridge_transaction_ops = {
-    BRIDGE_HEADER(orm_driver_transaction_ops_v1),
+static const orm_driver_transaction_ops bridge_transaction_ops = {
+    BRIDGE_HEADER(orm_driver_transaction_ops),
     bridge_transaction_destroy,
     bridge_transaction_open_cursor,
     bridge_transaction_execute_command,
@@ -1215,7 +1215,7 @@ static const orm_driver_transaction_ops_v1 bridge_transaction_ops = {
 
 static orm_status_t bridge_wrap_transaction(
     orm_transaction_backend *transaction,
-    orm_driver_transaction_v1 *out,
+    orm_driver_transaction *out,
     orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
   if (transaction == NULL || out == NULL ||
@@ -1232,9 +1232,9 @@ static orm_status_t bridge_wrap_transaction(
   memset(transaction, 0, sizeof(*transaction));
 
   out->header =
-      (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_transaction_v1);
+      (orm_driver_header)BRIDGE_HEADER(orm_driver_transaction);
   out->context = wrapper;
-  out->ops = (orm_driver_table_v1) {
+  out->ops = (orm_driver_table) {
       &bridge_transaction_ops,
       (uint32_t)sizeof(bridge_transaction_ops), 0u};
   return bridge_result(error, ORM_STATUS_OK, NULL);
@@ -1248,9 +1248,9 @@ static void ORM_DRIVER_CALL bridge_connection_destroy(void *context) {
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_connection_open_cursor(
-    void *context, const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_cursor_v1 *out, orm_error_t *error) {
+    void *context, const orm_driver_plan_view *view,
+    const orm_driver_limits *limits,
+    orm_driver_cursor *out, orm_error_t *error) {
   bridge_connection *wrapper = (bridge_connection *)context;
   if (wrapper == NULL)
     return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT,
@@ -1260,9 +1260,9 @@ static orm_status_t ORM_DRIVER_CALL bridge_connection_open_cursor(
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_connection_open_async_cursor(
-    void *context, const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *limits, const orm_async_config_t *async_config,
-    orm_driver_cursor_v1 *out, orm_error_t *error) {
+    void *context, const orm_driver_plan_view *view,
+    const orm_driver_limits *limits, const orm_async_config_t *async_config,
+    orm_driver_cursor *out, orm_error_t *error) {
   bridge_connection *wrapper = (bridge_connection *)context;
   if (wrapper == NULL || async_config == NULL)
     return bridge_result(error, ORM_STATUS_INVALID_ARGUMENT, "invalid async cursor request");
@@ -1270,8 +1270,8 @@ static orm_status_t ORM_DRIVER_CALL bridge_connection_open_async_cursor(
 }
 
 static orm_status_t ORM_DRIVER_CALL bridge_connection_execute_command(
-    void *context, const orm_driver_plan_view_v1 *view,
-    const orm_driver_limits_v1 *limits,
+    void *context, const orm_driver_plan_view *view,
+    const orm_driver_limits *limits,
     uint64_t *affected_rows, orm_error_t *error) {
   bridge_connection *wrapper = (bridge_connection *)context;
   if (wrapper == NULL)
@@ -1283,7 +1283,7 @@ static orm_status_t ORM_DRIVER_CALL bridge_connection_execute_command(
 
 static orm_status_t ORM_DRIVER_CALL bridge_connection_begin_transaction(
     void *context, orm_isolation_t isolation,
-    orm_driver_transaction_v1 *out, orm_error_t *error) {
+    orm_driver_transaction *out, orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
   bridge_connection *wrapper = (bridge_connection *)context;
   if (wrapper == NULL || !bridge_backend_valid(&wrapper->backend) ||
@@ -1306,8 +1306,8 @@ static orm_status_t ORM_DRIVER_CALL bridge_connection_begin_transaction(
   return status;
 }
 
-static const orm_driver_connection_ops_v2 bridge_connection_ops = {
-    BRIDGE_HEADER(orm_driver_connection_ops_v2),
+static const orm_driver_connection_ops bridge_connection_ops = {
+    BRIDGE_HEADER(orm_driver_connection_ops),
     bridge_connection_destroy,
     bridge_connection_open_cursor,
     bridge_connection_execute_command,
@@ -1315,10 +1315,10 @@ static const orm_driver_connection_ops_v2 bridge_connection_ops = {
     bridge_connection_open_async_cursor};
 
 orm_status_t orm_driver_backend_connection_create(
-    orm_backend_factory_v1 factory,
+    orm_backend_factory factory,
     const orm_config_t *config,
-    const orm_driver_limits_v1 *driver_limits,
-    orm_driver_connection_v1 *out_connection,
+    const orm_driver_limits *driver_limits,
+    orm_driver_connection *out_connection,
     orm_error_t *error) {
   if (out_connection != NULL)
     memset(out_connection, 0, sizeof(*out_connection));
@@ -1354,9 +1354,9 @@ orm_status_t orm_driver_backend_connection_create(
   }
 
   out_connection->header =
-      (orm_driver_header_v1)BRIDGE_HEADER(orm_driver_connection_v1);
+      (orm_driver_header)BRIDGE_HEADER(orm_driver_connection);
   out_connection->context = wrapper;
-  out_connection->ops = (orm_driver_table_v1) {
+  out_connection->ops = (orm_driver_table) {
       &bridge_connection_ops,
       (uint32_t)sizeof(bridge_connection_ops), 0u};
   return bridge_result(error, ORM_STATUS_OK, NULL);

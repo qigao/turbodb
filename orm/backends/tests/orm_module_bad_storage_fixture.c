@@ -4,8 +4,8 @@
 
 static orm_status_t ORM_DRIVER_CALL bad_storage_create(
     void *self, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out_connection, orm_error_t *error) {
+    const orm_driver_limits *limits,
+    orm_driver_connection *out_connection, orm_error_t *error) {
   (void)self;
   (void)config;
   (void)limits;
@@ -24,8 +24,8 @@ static uint64_t ORM_DRIVER_CALL bad_storage_execution_models(void *self) {
 }
 
 /* Deliberately invalid: ambiguous commit requires ordered replay + reconcile. */
-static const orm_driver_storage_capabilities_v1 bad_storage_capabilities = {
-    .header = {(uint32_t)sizeof(orm_driver_storage_capabilities_v1),
+static const orm_driver_storage_capabilities bad_storage_capabilities = {
+    .header = {(uint32_t)sizeof(orm_driver_storage_capabilities),
                ORM_DRIVER_STORAGE_ABI_VERSION},
     .capabilities = ORM_DRIVER_STORAGE_CAP_AMBIGUOUS_COMMIT,
     .max_batch_operations = 0u,
@@ -34,7 +34,7 @@ static const orm_driver_storage_capabilities_v1 bad_storage_capabilities = {
     .max_checkpoint_chunk_bytes = 0u,
     .max_restore_chunk_bytes = 0u};
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 bad_storage_get_capabilities(void *self) {
   return self != NULL ? &bad_storage_capabilities : NULL;
 }

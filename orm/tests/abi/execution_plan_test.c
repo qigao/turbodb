@@ -285,7 +285,7 @@ static orm_connection_t *open_fake(const char *provider,
   orm_config(&config);
   config.driver = orm_view(provider);
   check_equal(
-      orm_connect_with_factory_v1(
+      orm_connect_with_factory(
           &config, explain_fake_factory, &connection, error),
       ORM_STATUS_OK);
   return connection;

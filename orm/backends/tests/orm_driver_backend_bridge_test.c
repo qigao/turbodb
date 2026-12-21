@@ -10,21 +10,21 @@
 typedef struct bridge_fixture {
   orm_driver_plan_meta meta;
   orm_driver_ordering orders[2];
-  orm_driver_bytes_v1 columns[3];
-  orm_driver_bytes_v1 aliases[3];
+  orm_driver_bytes columns[3];
+  orm_driver_bytes aliases[3];
   orm_driver_join join;
   uint64_t join_count;
   uint64_t group_count;
   uint64_t having_count;
-  orm_driver_bytes_v1 group_key;
+  orm_driver_bytes group_key;
   orm_driver_having having;
   orm_aggregate_t functions[3];
-  orm_driver_assignment_v1 assignments[8];
+  orm_driver_assignment assignments[8];
   orm_assignment_op_t operations[8];
   uint32_t adjustment_reserved;
-  orm_driver_predicate_v1 predicates[3];
+  orm_driver_predicate predicates[3];
   orm_predicate_group_t groups[3];
-  orm_driver_value_v1 parameters[8];
+  orm_driver_value parameters[8];
   uint32_t describe_calls;
   uint32_t column_calls;
   uint32_t ordering_calls;
@@ -59,7 +59,7 @@ static orm_status_t ORM_DRIVER_CALL fake_function(
 }
 
 static orm_status_t ORM_DRIVER_CALL fake_group(
-    const void *context, uint64_t index, orm_driver_bytes_v1 *out, orm_error_t *error) {
+    const void *context, uint64_t index, orm_driver_bytes *out, orm_error_t *error) {
   const bridge_fixture *fixture = context;
   (void)error;
   if (index >= fixture->group_count) return ORM_STATUS_OUT_OF_RANGE;
@@ -77,7 +77,7 @@ static orm_status_t ORM_DRIVER_CALL fake_having(
 }
 
 static orm_status_t ORM_DRIVER_CALL fake_alias(
-    const void *context, uint64_t index, orm_driver_bytes_v1 *out, orm_error_t *error) {
+    const void *context, uint64_t index, orm_driver_bytes *out, orm_error_t *error) {
   const bridge_fixture *fixture = context;
   (void)error;
   if (index >= fixture->meta.column_count) return ORM_STATUS_OUT_OF_RANGE;
@@ -95,7 +95,7 @@ static orm_status_t ORM_DRIVER_CALL fake_join(
 }
 
 static orm_status_t ORM_DRIVER_CALL fake_column(
-    const void *context, uint64_t index, orm_driver_bytes_v1 *out,
+    const void *context, uint64_t index, orm_driver_bytes *out,
     orm_error_t *error) {
   bridge_fixture *fixture = (bridge_fixture *)context;
   ++fixture->column_calls;
@@ -116,7 +116,7 @@ static orm_status_t ORM_DRIVER_CALL fake_ordering(
 }
 
 static orm_status_t ORM_DRIVER_CALL fake_assignment(
-    const void *context, uint64_t index, orm_driver_assignment_v1 *out,
+    const void *context, uint64_t index, orm_driver_assignment *out,
     orm_error_t *error) {
   bridge_fixture *fixture = (bridge_fixture *)context;
   ++fixture->assignment_calls;
@@ -134,7 +134,7 @@ static orm_status_t ORM_DRIVER_CALL fake_assignment(
 }
 
 static orm_status_t ORM_DRIVER_CALL fake_predicate(
-    const void *context, uint64_t index, orm_driver_predicate_v1 *out,
+    const void *context, uint64_t index, orm_driver_predicate *out,
     orm_error_t *error) {
   bridge_fixture *fixture = (bridge_fixture *)context;
   ++fixture->predicate_calls;
@@ -149,7 +149,7 @@ static orm_status_t ORM_DRIVER_CALL fake_predicate(
 }
 
 static orm_status_t ORM_DRIVER_CALL fake_parameter(
-    const void *context, uint64_t index, orm_driver_value_v1 *out,
+    const void *context, uint64_t index, orm_driver_value *out,
     orm_error_t *error) {
   bridge_fixture *fixture = (bridge_fixture *)context;
   ++fixture->parameter_calls;
@@ -162,57 +162,57 @@ static orm_status_t ORM_DRIVER_CALL fake_parameter(
 static const orm_driver_plan_metadata_ops metadata_ops = {
     H(orm_driver_plan_metadata_ops),
     fake_describe, fake_column, fake_ordering};
-static const orm_driver_plan_value_ops_v1 value_ops = {
-    H(orm_driver_plan_value_ops_v1),
+static const orm_driver_plan_value_ops value_ops = {
+    H(orm_driver_plan_value_ops),
     fake_assignment, fake_predicate, fake_parameter};
 
-static orm_driver_limits_v1 limits(void) {
-  const orm_driver_limits_v1 value = {
-      H(orm_driver_limits_v1),
+static orm_driver_limits limits(void) {
+  const orm_driver_limits value = {
+      H(orm_driver_limits),
       16u, 16u, 16u, 16u,
       4096u, 4096u, 1024u, 65536u};
   return value;
 }
 
-static orm_driver_plan_view_v1 view(bridge_fixture *fixture) {
-  const orm_driver_plan_view_v1 value = {
-      H(orm_driver_plan_view_v1), fixture,
+static orm_driver_plan_view view(bridge_fixture *fixture) {
+  const orm_driver_plan_view value = {
+      H(orm_driver_plan_view), fixture,
       TABLE(&metadata_ops), TABLE(&value_ops)};
   return value;
 }
 
-static orm_driver_value_v1 value_null(void) {
-  const orm_driver_value_v1 value = {
-      H(orm_driver_value_v1), ORM_VALUE_NULL, 0u, {0}};
+static orm_driver_value value_null(void) {
+  const orm_driver_value value = {
+      H(orm_driver_value), ORM_VALUE_NULL, 0u, {0}};
   return value;
 }
-static orm_driver_value_v1 value_sint(int64_t v) {
-  orm_driver_value_v1 value = {
-      H(orm_driver_value_v1), ORM_VALUE_INT64, 0u, {0}};
+static orm_driver_value value_sint(int64_t v) {
+  orm_driver_value value = {
+      H(orm_driver_value), ORM_VALUE_INT64, 0u, {0}};
   value.data.sint = v;
   return value;
 }
-static orm_driver_value_v1 value_uint(uint64_t v) {
-  orm_driver_value_v1 value = {
-      H(orm_driver_value_v1), ORM_VALUE_UINT64, 0u, {0}};
+static orm_driver_value value_uint(uint64_t v) {
+  orm_driver_value value = {
+      H(orm_driver_value), ORM_VALUE_UINT64, 0u, {0}};
   value.data.uint = v;
   return value;
 }
-static orm_driver_value_v1 value_real(double v) {
-  orm_driver_value_v1 value = {
-      H(orm_driver_value_v1), ORM_VALUE_DOUBLE, 0u, {0}};
+static orm_driver_value value_real(double v) {
+  orm_driver_value value = {
+      H(orm_driver_value), ORM_VALUE_DOUBLE, 0u, {0}};
   value.data.real = v;
   return value;
 }
-static orm_driver_value_v1 value_bool(uint8_t v) {
-  orm_driver_value_v1 value = {
-      H(orm_driver_value_v1), ORM_VALUE_BOOLEAN, 0u, {0}};
+static orm_driver_value value_bool(uint8_t v) {
+  orm_driver_value value = {
+      H(orm_driver_value), ORM_VALUE_BOOLEAN, 0u, {0}};
   value.data.boolean = v;
   return value;
 }
-static orm_driver_value_v1 value_bytes(uint32_t kind, void *data, size_t size) {
-  orm_driver_value_v1 value = {
-      H(orm_driver_value_v1), kind, 0u, {0}};
+static orm_driver_value value_bytes(uint32_t kind, void *data, size_t size) {
+  orm_driver_value value = {
+      H(orm_driver_value), kind, 0u, {0}};
   value.data.bytes.data = data;
   value.data.bytes.size = size;
   return value;
@@ -220,16 +220,16 @@ static orm_driver_value_v1 value_bytes(uint32_t kind, void *data, size_t size) {
 
 static void reset_fixture(bridge_fixture *fixture, uint32_t kind) {
   memset(fixture, 0, sizeof(*fixture));
-  fixture->meta.header = (orm_driver_header_v1)H(orm_driver_plan_meta);
+  fixture->meta.header = (orm_driver_header)H(orm_driver_plan_meta);
   fixture->meta.kind = kind;
   for (size_t i = 0; i < 2u; ++i)
-    fixture->orders[i].header = (orm_driver_header_v1)H(orm_driver_ordering);
+    fixture->orders[i].header = (orm_driver_header)H(orm_driver_ordering);
 }
 
 static void set_assignment(bridge_fixture *fixture, size_t index,
-                           const char *column, orm_driver_value_v1 value) {
+                           const char *column, orm_driver_value value) {
   fixture->assignments[index].header =
-      (orm_driver_header_v1)H(orm_driver_assignment_v1);
+      (orm_driver_header)H(orm_driver_assignment);
   fixture->assignments[index].column.data = column;
   fixture->assignments[index].column.size = strlen(column);
   fixture->assignments[index].value = value;
@@ -237,9 +237,9 @@ static void set_assignment(bridge_fixture *fixture, size_t index,
 
 static void set_predicate(bridge_fixture *fixture, size_t index,
                           const char *column, uint32_t comparison,
-                          orm_driver_value_v1 value) {
+                          orm_driver_value value) {
   fixture->predicates[index].header =
-      (orm_driver_header_v1)H(orm_driver_predicate_v1);
+      (orm_driver_header)H(orm_driver_predicate);
   fixture->predicates[index].column.data = column;
   fixture->predicates[index].column.size = strlen(column);
   fixture->predicates[index].comparison = comparison;
@@ -248,8 +248,8 @@ static void set_predicate(bridge_fixture *fixture, size_t index,
 
 static void check_kind(bridge_fixture *fixture, uint32_t driver_kind,
                        orm_query_kind expected) {
-  orm_driver_limits_v1 lim = limits();
-  orm_driver_plan_view_v1 v = view(fixture);
+  orm_driver_limits lim = limits();
+  orm_driver_plan_view v = view(fixture);
   orm_query_plan plan;
   orm_error_t error;
   fixture->meta.kind = driver_kind;
@@ -265,13 +265,13 @@ spec("Driver backend plan bridge") {
     bridge_fixture fixture;
     reset_fixture(&fixture, ORM_DRIVER_PLAN_UPDATE);
     fixture.meta.flags = ORM_DRIVER_PLAN_ARITHMETIC;
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.assignment_count = 2u;
     set_assignment(&fixture, 0u, "label", value_null());
     set_assignment(&fixture, 1u, "stock", value_sint(4));
     fixture.operations[1] = ORM_ASSIGN_SUBTRACT;
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_ABI_MISMATCH);
@@ -300,7 +300,7 @@ spec("Driver backend plan bridge") {
     fixture.assignments[1].value = value_real(-1.0);
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_OUT_OF_RANGE);
     fixture.assignments[1].value = value_uint(3);
-    fixture.assignments[1].column = (orm_driver_bytes_v1){"LABEL", 5u};
+    fixture.assignments[1].column = (orm_driver_bytes){"LABEL", 5u};
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_INVALID_ARGUMENT);
     check_equal(vec_size(&plan.assignments), (size_t)0);
     fixture.meta.kind = ORM_DRIVER_PLAN_INSERT;
@@ -315,24 +315,24 @@ spec("Driver backend plan bridge") {
     reset_fixture(&fixture, ORM_DRIVER_PLAN_SELECT);
     fixture.meta.header.struct_size = sizeof(orm_driver_aggregate_meta);
     fixture.meta.flags = ORM_DRIVER_PLAN_AGGREGATED | ORM_DRIVER_PLAN_ALIASED;
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.column_count = 2u;
-    fixture.columns[0] = (orm_driver_bytes_v1){"items.k", 7u};
-    fixture.aliases[0] = (orm_driver_bytes_v1){"k", 1u};
-    fixture.aliases[1] = (orm_driver_bytes_v1){"n", 1u};
+    fixture.columns[0] = (orm_driver_bytes){"items.k", 7u};
+    fixture.aliases[0] = (orm_driver_bytes){"k", 1u};
+    fixture.aliases[1] = (orm_driver_bytes){"n", 1u};
     fixture.functions[1] = ORM_AGG_COUNT_ALL;
     fixture.having_count = 1u;
-    fixture.having.predicate.header = (orm_driver_header_v1)H(orm_driver_having);
+    fixture.having.predicate.header = (orm_driver_header)H(orm_driver_having);
     fixture.having.predicate.comparison = ORM_COMPARE_GREATER;
     fixture.having.predicate.value = value_sint(3);
     fixture.having.function = ORM_AGG_COUNT_ALL;
     fixture.group_key = fixture.columns[0];
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_driver_aggregate_ops ops = {
         {{H(orm_driver_aggregate_ops), fake_describe, fake_column, fake_ordering}, fake_alias, NULL},
         fake_function, fake_group, NULL};
-    v.metadata = (orm_driver_table_v1)TABLE(&ops);
+    v.metadata = (orm_driver_table)TABLE(&ops);
     orm_query_plan plan;
     orm_error_t error;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_ABI_MISMATCH);
@@ -358,7 +358,7 @@ spec("Driver backend plan bridge") {
 
     fixture.functions[1] = ORM_AGG_COUNT_DISTINCT;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_INVALID_ARGUMENT);
-    fixture.columns[1] = (orm_driver_bytes_v1){"items.n", 7u};
+    fixture.columns[1] = (orm_driver_bytes){"items.n", 7u};
     fixture.having.function = ORM_AGG_MIN_INT64;
     fixture.having.predicate.column = fixture.columns[1];
     fixture.having.predicate.value.kind = ORM_VALUE_DOUBLE;
@@ -379,24 +379,24 @@ spec("Driver backend plan bridge") {
     reset_fixture(&fixture, ORM_DRIVER_PLAN_SELECT);
     char alias[] = "ownerId";
     char left[] = "items.owner";
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.column_count = 2u;
     fixture.meta.flags = ORM_DRIVER_PLAN_ALIASED | ORM_DRIVER_PLAN_JOINED;
-    fixture.columns[0] = (orm_driver_bytes_v1){"items.id", 8u};
-    fixture.columns[1] = (orm_driver_bytes_v1){"people.id", 9u};
-    fixture.aliases[0] = (orm_driver_bytes_v1){"itemId", 6u};
-    fixture.aliases[1] = (orm_driver_bytes_v1){alias, strlen(alias)};
+    fixture.columns[0] = (orm_driver_bytes){"items.id", 8u};
+    fixture.columns[1] = (orm_driver_bytes){"people.id", 9u};
+    fixture.aliases[0] = (orm_driver_bytes){"itemId", 6u};
+    fixture.aliases[1] = (orm_driver_bytes){alias, strlen(alias)};
     fixture.join = (orm_driver_join){H(orm_driver_join), ORM_JOIN_LEFT, 0u,
         {"people", 6u}, {left, strlen(left)}, {"id", 2u}};
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_ABI_MISMATCH);
     orm_driver_select_metadata_ops ops = {
         {H(orm_driver_select_metadata_ops), fake_describe, fake_column, fake_ordering},
         fake_alias, NULL};
-    v.metadata = (orm_driver_table_v1)TABLE(&ops);
+    v.metadata = (orm_driver_table)TABLE(&ops);
     fixture.meta.header.struct_size = sizeof(orm_driver_select_meta);
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_ABI_MISMATCH);
     ops.join_at = fake_join;
@@ -410,9 +410,9 @@ spec("Driver backend plan bridge") {
     fixture.join_count = UINT64_MAX;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_LIMIT_EXCEEDED);
     fixture.join_count = 1u;
-    fixture.aliases[0] = (orm_driver_bytes_v1){"OWNERID", 7u};
+    fixture.aliases[0] = (orm_driver_bytes){"OWNERID", 7u};
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_INVALID_ARGUMENT);
-    fixture.aliases[0] = (orm_driver_bytes_v1){"itemId", 6u};
+    fixture.aliases[0] = (orm_driver_bytes){"itemId", 6u};
     left[0] = 'X';
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_INVALID_ARGUMENT);
     left[0] = 'i';
@@ -432,13 +432,13 @@ spec("Driver backend plan bridge") {
   it("validates grouped predicate sizes and balance before publishing a driver plan") {
     bridge_fixture fixture;
     reset_fixture(&fixture, ORM_DRIVER_PLAN_SELECT);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.flags = ORM_DRIVER_PLAN_SELECT_ALL | ORM_DRIVER_PLAN_GROUPED;
     fixture.meta.predicate_count = 2u;
     set_predicate(&fixture, 0u, "a", ORM_COMPARE_EQUAL, value_sint(1));
     set_predicate(&fixture, 1u, "b", ORM_COMPARE_EQUAL, value_sint(2));
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error),
@@ -465,21 +465,21 @@ spec("Driver backend plan bridge") {
     char first[] = "id";
     char second[] = "name";
     char order[] = "public.items.id";
-    fixture.meta.table = (orm_driver_bytes_v1){table, strlen(table)};
+    fixture.meta.table = (orm_driver_bytes){table, strlen(table)};
     fixture.meta.column_count = 2u;
     fixture.meta.flags = ORM_DRIVER_PLAN_HAS_LIMIT | ORM_DRIVER_PLAN_HAS_OFFSET;
     fixture.meta.limit = 7u;
     fixture.meta.offset = 3u;
-    fixture.columns[0] = (orm_driver_bytes_v1){first, strlen(first)};
-    fixture.columns[1] = (orm_driver_bytes_v1){second, strlen(second)};
+    fixture.columns[0] = (orm_driver_bytes){first, strlen(first)};
+    fixture.columns[1] = (orm_driver_bytes){second, strlen(second)};
     fixture.meta.order_count = 2u;
     fixture.orders[0].order = ORM_ORDER_DESCENDING;
-    fixture.orders[0].column = (orm_driver_bytes_v1){order, strlen(order)};
+    fixture.orders[0].column = (orm_driver_bytes){order, strlen(order)};
     fixture.orders[1].order = ORM_ORDER_ASCENDING;
     fixture.orders[1].column = fixture.columns[1];
 
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
     check_equal(orm_driver_backend_plan_materialize(
@@ -517,16 +517,16 @@ spec("Driver backend plan bridge") {
   it("validates the complete order list and rejects malformed DISTINCT plans") {
     bridge_fixture fixture;
     reset_fixture(&fixture, ORM_DRIVER_PLAN_SELECT);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.flags = ORM_DRIVER_PLAN_DISTINCT;
     fixture.meta.column_count = 1u;
-    fixture.columns[0] = (orm_driver_bytes_v1){"id", 2u};
+    fixture.columns[0] = (orm_driver_bytes){"id", 2u};
     fixture.orders[0].column = fixture.columns[0];
     fixture.orders[0].order = ORM_ORDER_ASCENDING;
-    fixture.orders[1].column = (orm_driver_bytes_v1){"name", 4u};
+    fixture.orders[1].column = (orm_driver_bytes){"name", 4u};
     fixture.orders[1].order = ORM_ORDER_DESCENDING;
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
     fixture.meta.order_count = lim.max_columns + 1u;
@@ -548,7 +548,7 @@ spec("Driver backend plan bridge") {
     fixture.orders[1].order = UINT32_MAX;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_INVALID_ARGUMENT);
     fixture.orders[1].order = ORM_ORDER_DESCENDING;
-    fixture.orders[1].column = (orm_driver_bytes_v1){"ID", 2u};
+    fixture.orders[1].column = (orm_driver_bytes){"ID", 2u};
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_INVALID_ARGUMENT);
     fixture.orders[1].column = fixture.columns[1];
     fixture.meta.order_count = 3u;
@@ -559,7 +559,7 @@ spec("Driver backend plan bridge") {
     check_true(plan.distinct);
     orm_driver_backend_plan_destroy(&plan);
     reset_fixture(&fixture, ORM_DRIVER_PLAN_DELETE);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.flags = ORM_DRIVER_PLAN_DISTINCT;
     check_equal(orm_driver_backend_plan_materialize(&v, &lim, &plan, &error), ORM_STATUS_INVALID_ARGUMENT);
     fixture.meta.flags = 0;
@@ -572,19 +572,19 @@ spec("Driver backend plan bridge") {
     char text[] = "x";
 
     reset_fixture(&fixture, ORM_DRIVER_PLAN_SELECT);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.flags = ORM_DRIVER_PLAN_SELECT_ALL;
     check_kind(&fixture, ORM_DRIVER_PLAN_SELECT, ORM_QUERY_SELECT);
 
     reset_fixture(&fixture, ORM_DRIVER_PLAN_INSERT);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.assignment_count = 1u;
     set_assignment(&fixture, 0u, "name",
                    value_bytes(ORM_VALUE_TEXT, text, 1u));
     check_kind(&fixture, ORM_DRIVER_PLAN_INSERT, ORM_QUERY_INSERT);
 
     reset_fixture(&fixture, ORM_DRIVER_PLAN_UPDATE);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.assignment_count = 1u;
     fixture.meta.predicate_count = 1u;
     set_assignment(&fixture, 0u, "name",
@@ -593,13 +593,13 @@ spec("Driver backend plan bridge") {
     check_kind(&fixture, ORM_DRIVER_PLAN_UPDATE, ORM_QUERY_UPDATE);
 
     reset_fixture(&fixture, ORM_DRIVER_PLAN_DELETE);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.predicate_count = 1u;
     set_predicate(&fixture, 0u, "id", ORM_COMPARE_EQUAL, value_sint(1));
     check_kind(&fixture, ORM_DRIVER_PLAN_DELETE, ORM_QUERY_DELETE);
 
     reset_fixture(&fixture, ORM_DRIVER_PLAN_RAW_SQL);
-    fixture.meta.raw_sql = (orm_driver_bytes_v1){"select ?1", 9u};
+    fixture.meta.raw_sql = (orm_driver_bytes){"select ?1", 9u};
     fixture.meta.raw_parameter_count = 1u;
     fixture.parameters[0] = value_sint(1);
     check_kind(&fixture, ORM_DRIVER_PLAN_RAW_SQL, ORM_QUERY_RAW);
@@ -610,7 +610,7 @@ spec("Driver backend plan bridge") {
     reset_fixture(&fixture, ORM_DRIVER_PLAN_INSERT);
     char text[] = "hello";
     unsigned char blob[] = {0u, 1u, 2u, 3u};
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.assignment_count = 7u;
     set_assignment(&fixture, 0u, "n", value_null());
     set_assignment(&fixture, 1u, "i", value_sint(-7));
@@ -622,8 +622,8 @@ spec("Driver backend plan bridge") {
     set_assignment(&fixture, 6u, "x",
                    value_bytes(ORM_VALUE_BLOB, blob, sizeof(blob)));
 
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
     check_equal(orm_driver_backend_plan_materialize(
@@ -653,10 +653,10 @@ spec("Driver backend plan bridge") {
   it("rejects short tables before invoking host callbacks") {
     bridge_fixture fixture;
     reset_fixture(&fixture, ORM_DRIVER_PLAN_SELECT);
-    fixture.meta.table = (orm_driver_bytes_v1){"items", 5u};
+    fixture.meta.table = (orm_driver_bytes){"items", 5u};
     fixture.meta.flags = ORM_DRIVER_PLAN_SELECT_ALL;
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
 
@@ -672,11 +672,11 @@ spec("Driver backend plan bridge") {
     bridge_fixture fixture;
     reset_fixture(&fixture, ORM_DRIVER_PLAN_RAW_SQL);
     char payload[] = "0123456789";
-    fixture.meta.raw_sql = (orm_driver_bytes_v1){"select ?1", 9u};
+    fixture.meta.raw_sql = (orm_driver_bytes){"select ?1", 9u};
     fixture.meta.raw_parameter_count = 17u;
 
-    orm_driver_limits_v1 lim = limits();
-    orm_driver_plan_view_v1 v = view(&fixture);
+    orm_driver_limits lim = limits();
+    orm_driver_plan_view v = view(&fixture);
     orm_query_plan plan;
     orm_error_t error;
     check_equal(orm_driver_backend_plan_materialize(

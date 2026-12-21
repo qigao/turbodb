@@ -1568,12 +1568,12 @@ void ORM_C_CALL orm_object_flow_config(
 orm_status_t ORM_C_CALL orm_connect(const orm_config_t *config,
                                    orm_connection_t **out_connection,
                                    orm_error_t *error) {
-  return orm_connect_with_factory_v1(config, orm_backend_create,
-                                     out_connection, error);
+  return orm_connect_with_factory(config, orm_backend_create,
+                                  out_connection, error);
 }
 
 typedef struct orm_factory_adapter_context {
-  orm_backend_factory_v1 factory;
+  orm_backend_factory factory;
 } orm_factory_adapter_context;
 
 static orm_status_t orm_factory_adapter(
@@ -1583,8 +1583,8 @@ static orm_status_t orm_factory_adapter(
   return adapter->factory(config, limits, out_backend, error);
 }
 
-orm_status_t ORM_C_CALL orm_connect_with_factory_v1(
-    const orm_config_t *config, orm_backend_factory_v1 factory,
+orm_status_t ORM_C_CALL orm_connect_with_factory(
+    const orm_config_t *config, orm_backend_factory factory,
     orm_connection_t **out_connection, orm_error_t *error) {
   if (factory == NULL) {
     if (out_connection != NULL) *out_connection = NULL;
@@ -1593,12 +1593,12 @@ orm_status_t ORM_C_CALL orm_connect_with_factory_v1(
     return ORM_STATUS_INVALID_ARGUMENT;
   }
   orm_factory_adapter_context adapter = {factory};
-  return orm_connect_with_factory_context_v1(
+  return orm_connect_with_factory_context(
       config, orm_factory_adapter, &adapter, out_connection, error);
 }
 
-orm_status_t orm_connect_with_factory_context_v1(
-    const orm_config_t *config, orm_backend_factory_context_v1 factory,
+orm_status_t orm_connect_with_factory_context(
+    const orm_config_t *config, orm_backend_factory_context factory,
     void *factory_context, orm_connection_t **out_connection,
     orm_error_t *error) {
   orm_connection_t *connection;

@@ -14,7 +14,7 @@ static const uint8_t runtime_bundle[ORM_DRIVER_BUNDLE_ID_BYTES] =
     ORM_DRIVER_BUNDLE_ID_INIT;
 
 static void runtime_copy_id(orm_runtime_id *out,
-                            orm_driver_bytes_v1 value) {
+                            orm_driver_bytes value) {
   memset(out, 0, sizeof(*out));
   out->size = (uint32_t)value.size;
   if (value.size != 0u)
@@ -22,7 +22,7 @@ static void runtime_copy_id(orm_runtime_id *out,
 }
 
 static int runtime_id_conflicts(orm_runtime_t *runtime,
-                                orm_driver_bytes_v1 id) {
+                                orm_driver_bytes id) {
   for (uint32_t i = 0u; i < runtime->driver_count; ++i) {
     if (runtime_same_bytes(&runtime->drivers[i].canonical, id.data, id.size))
       return 1;
@@ -247,7 +247,7 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
     goto fail_admission;
   }
 
-  const orm_driver_storage_capabilities_v1 *storage_capabilities =
+  const orm_driver_storage_capabilities *storage_capabilities =
       TurboDb_Driver_storage_capabilities(binding);
   if (!orm_driver_storage_capabilities_valid(storage_capabilities)) {
     status = runtime_result(
@@ -257,17 +257,17 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
   }
   /* The descriptor is borrowed Plugin storage. Snapshot it while admission
    * still holds the module lease; do not dereference it after lease release. */
-  const orm_driver_storage_capabilities_v1 storage_snapshot =
+  const orm_driver_storage_capabilities storage_snapshot =
       *storage_capabilities;
   orm_runtime_id canonical_snapshot;
   runtime_copy_id(
       &canonical_snapshot,
-      (orm_driver_bytes_v1){manifest->plugin_id, (uint64_t)plugin_id_size});
+      (orm_driver_bytes){manifest->plugin_id, (uint64_t)plugin_id_size});
   const uint64_t capabilities_snapshot = entry->capabilities;
 
   if (runtime_id_conflicts(
           runtime,
-          (orm_driver_bytes_v1){canonical_snapshot.text,
+          (orm_driver_bytes){canonical_snapshot.text,
                                 canonical_snapshot.size})) {
     status = runtime_result(error, ORM_STATUS_DRIVER_ALREADY_REGISTERED,
                             "driver ID is already registered");
@@ -293,7 +293,7 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
   }
   if (runtime_id_conflicts(
           runtime,
-          (orm_driver_bytes_v1){canonical_snapshot.text,
+          (orm_driver_bytes){canonical_snapshot.text,
                                 canonical_snapshot.size})) {
     sync_mutex_unlock(&runtime->mutex);
     status = runtime_result(error, ORM_STATUS_DRIVER_ALREADY_REGISTERED,
@@ -523,7 +523,7 @@ orm_runtime_driver_info(orm_runtime_t *runtime, orm_string_view_t id,
 orm_status_t ORM_C_CALL
 orm_runtime_driver_storage_info(
     orm_runtime_t *runtime, orm_string_view_t id,
-    orm_driver_storage_capabilities_v1 *out_storage, orm_error_t *error) {
+    orm_driver_storage_capabilities *out_storage, orm_error_t *error) {
   if (out_storage != NULL)
     memset(out_storage, 0, sizeof(*out_storage));
   if (runtime == NULL || out_storage == NULL || !runtime_id_valid(id))

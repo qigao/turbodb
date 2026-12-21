@@ -30,8 +30,8 @@ spec("Driver host lifetime bridge uses the native query owner") {
     orm_connection_t *connection;
     orm_query_t *query = NULL;
     void *lease = NULL;
-    const orm_driver_lifetime_ops_v1 *lifetime =
-        orm_driver_owner_services_v1();
+    const orm_driver_lifetime_ops *lifetime =
+        orm_driver_owner_services();
 
     orm_error_init(&error);
     connection = open_sqlite(&error);
@@ -61,8 +61,8 @@ spec("Driver host lifetime bridge uses the native query owner") {
   it("fails without publishing a lease for invalid host tokens") {
     orm_error_t error;
     void *lease = (void *)(uintptr_t)1u;
-    const orm_driver_lifetime_ops_v1 *lifetime =
-        orm_driver_owner_services_v1();
+    const orm_driver_lifetime_ops *lifetime =
+        orm_driver_owner_services();
 
     orm_error_init(&error);
     check_equal(lifetime->acquire(NULL, &lease, &error),

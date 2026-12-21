@@ -4,17 +4,17 @@
 #include <stddef.h>
 #include <string.h>
 
-_Static_assert(sizeof(orm_driver_header_v1) == ORM_DRIVER_HEADER_BYTES,
+_Static_assert(sizeof(orm_driver_header) == ORM_DRIVER_HEADER_BYTES,
                "driver header must remain an eight-byte prefix");
-_Static_assert(offsetof(orm_driver_header_v1, struct_size) == 0u,
+_Static_assert(offsetof(orm_driver_header, struct_size) == 0u,
                "driver size must be the first field");
-_Static_assert(offsetof(orm_driver_header_v1, abi_version) == 4u,
+_Static_assert(offsetof(orm_driver_header, abi_version) == 4u,
                "driver version must be the second field");
 
 orm_status_t ORM_DRIVER_CALL orm_driver_check_prefix(
     const void *buffer, uint32_t buffer_bytes, uint32_t expected_version,
     uint32_t required_bytes, uint32_t *out_struct_bytes) {
-  orm_driver_header_v1 header;
+  orm_driver_header header;
   if (out_struct_bytes == NULL)
     return ORM_STATUS_INVALID_ARGUMENT;
   *out_struct_bytes = 0u;
@@ -35,7 +35,7 @@ orm_status_t ORM_DRIVER_CALL orm_driver_check_prefix(
   return ORM_STATUS_OK;
 }
 
-orm_status_t ORM_DRIVER_CALL orm_driver_check_bytes(orm_driver_bytes_v1 value,
+orm_status_t ORM_DRIVER_CALL orm_driver_check_bytes(orm_driver_bytes value,
                                                    uint64_t max_bytes) {
   if (value.data == NULL && value.size != 0u)
     return ORM_STATUS_INVALID_ARGUMENT;
@@ -62,7 +62,7 @@ static orm_status_t driver_copy_prefix(const void *source, uint32_t bytes,
   return ORM_STATUS_OK;
 }
 
-static orm_status_t driver_copy_table(orm_driver_table_v1 table,
+static orm_status_t driver_copy_table(orm_driver_table table,
     uint32_t required, void *out, uint32_t *declared) {
   if (table.reserved != 0u)
     return ORM_STATUS_INVALID_ARGUMENT;
@@ -81,9 +81,9 @@ static orm_status_t driver_check_capabilities(uint64_t caps) {
   return ORM_STATUS_OK;
 }
 
-static orm_status_t driver_check_connection_ops(orm_driver_table_v1 table,
+static orm_status_t driver_check_connection_ops(orm_driver_table table,
                                                 uint64_t caps) {
-  orm_driver_connection_ops_v2 ops = {0};
+  orm_driver_connection_ops ops = {0};
   uint32_t declared = 0u;
   orm_status_t status = driver_copy_table(table, sizeof(ops), &ops, &declared);
   if (status != ORM_STATUS_OK)
@@ -98,17 +98,17 @@ static orm_status_t driver_check_connection_ops(orm_driver_table_v1 table,
 
 /* Optional callback bytes are copied only when that whole field is present. */
 #define DRIVER_OPTIONAL_TX(field) do { \
-  if (declared >= DRIVER_FIELD_END(orm_driver_transaction_ops_v1, field)) \
+  if (declared >= DRIVER_FIELD_END(orm_driver_transaction_ops, field))    \
     memcpy(&ops.field, (const unsigned char *)table.data + \
-        offsetof(orm_driver_transaction_ops_v1, field), sizeof(ops.field)); \
+        offsetof(orm_driver_transaction_ops, field), sizeof(ops.field));    \
 } while (0)
 
-static orm_status_t driver_check_transaction_ops(orm_driver_table_v1 table,
+static orm_status_t driver_check_transaction_ops(orm_driver_table table,
                                                  uint64_t caps) {
-  orm_driver_transaction_ops_v1 ops = {0};
+  orm_driver_transaction_ops ops = {0};
   uint32_t declared = 0u;
   orm_status_t status = driver_copy_table(table,
-      DRIVER_FIELD_END(orm_driver_transaction_ops_v1, rollback), &ops, &declared);
+      DRIVER_FIELD_END(orm_driver_transaction_ops, rollback), &ops, &declared);
   unsigned int savepoint_count;
   if (status != ORM_STATUS_OK)
     return status;
@@ -129,11 +129,11 @@ static orm_status_t driver_check_transaction_ops(orm_driver_table_v1 table,
 }
 #undef DRIVER_OPTIONAL_TX
 
-static orm_status_t driver_check_cursor_ops(orm_driver_table_v1 table) {
-  orm_driver_cursor_ops_v1 ops = {0};
+static orm_status_t driver_check_cursor_ops(orm_driver_table table) {
+  orm_driver_cursor_ops ops = {0};
   uint32_t declared = 0u;
   orm_status_t status = driver_copy_table(table,
-      DRIVER_FIELD_END(orm_driver_cursor_ops_v1, destroy), &ops, &declared);
+      DRIVER_FIELD_END(orm_driver_cursor_ops, destroy), &ops, &declared);
   if (status != ORM_STATUS_OK)
     return status;
   if (ops.next == NULL || ops.cancel == NULL || ops.destroy == NULL)
@@ -160,12 +160,12 @@ static orm_status_t driver_result(orm_error_t *error, orm_status_t status) {
   return status;
 }
 
-orm_status_t ORM_DRIVER_CALL orm_driver_validate_connection_v1(
+orm_status_t ORM_DRIVER_CALL orm_driver_validate_connection(
     const void *object, uint32_t bytes, uint64_t capabilities, orm_error_t *error) {
-  orm_driver_connection_v1 connection = {0};
+  orm_driver_connection connection = {0};
   uint32_t declared = 0u;
   orm_status_t status = driver_copy_prefix(object, bytes,
-      DRIVER_FIELD_END(orm_driver_connection_v1, ops), &connection, &declared);
+      DRIVER_FIELD_END(orm_driver_connection, ops), &connection, &declared);
   if (status == ORM_STATUS_OK)
     status = driver_check_capabilities(capabilities);
   if (status == ORM_STATUS_OK)
@@ -173,12 +173,12 @@ orm_status_t ORM_DRIVER_CALL orm_driver_validate_connection_v1(
   return driver_result(error, status);
 }
 
-orm_status_t ORM_DRIVER_CALL orm_driver_validate_transaction_v1(
+orm_status_t ORM_DRIVER_CALL orm_driver_validate_transaction(
     const void *object, uint32_t bytes, uint64_t capabilities, orm_error_t *error) {
-  orm_driver_transaction_v1 transaction = {0};
+  orm_driver_transaction transaction = {0};
   uint32_t declared = 0u;
   orm_status_t status = driver_copy_prefix(object, bytes,
-      DRIVER_FIELD_END(orm_driver_transaction_v1, ops), &transaction, &declared);
+      DRIVER_FIELD_END(orm_driver_transaction, ops), &transaction, &declared);
   if (status == ORM_STATUS_OK)
     status = driver_check_capabilities(capabilities);
   if (status == ORM_STATUS_OK && (capabilities & ORM_DRIVER_CAP_TRANSACTION) == 0u)
@@ -188,12 +188,12 @@ orm_status_t ORM_DRIVER_CALL orm_driver_validate_transaction_v1(
   return driver_result(error, status);
 }
 
-orm_status_t ORM_DRIVER_CALL orm_driver_validate_cursor_v1(
+orm_status_t ORM_DRIVER_CALL orm_driver_validate_cursor(
     const void *object, uint32_t bytes, uint64_t capabilities, orm_error_t *error) {
-  orm_driver_cursor_v1 cursor = {0};
+  orm_driver_cursor cursor = {0};
   uint32_t declared = 0u;
   orm_status_t status = driver_copy_prefix(object, bytes,
-      DRIVER_FIELD_END(orm_driver_cursor_v1, ops), &cursor, &declared);
+      DRIVER_FIELD_END(orm_driver_cursor, ops), &cursor, &declared);
   if (status == ORM_STATUS_OK)
     status = driver_check_capabilities(capabilities);
   if (status == ORM_STATUS_OK && (capabilities & DRIVER_ROW_CAPS) == 0u)

@@ -17,7 +17,7 @@ static orm_status_t view_result(orm_error_t *error, orm_status_t status) {
 }
 
 static orm_status_t view_output_begin(void *out, size_t known_bytes) {
-  orm_driver_header_v1 header;
+  orm_driver_header header;
   if (out == NULL) return ORM_STATUS_INVALID_ARGUMENT;
   /* The caller guarantees readable header storage even for an invalid header.
    * Do not trust struct_size as permission to read or clear an unknown tail. */
@@ -31,8 +31,8 @@ static orm_status_t view_output_begin(void *out, size_t known_bytes) {
   return ORM_STATUS_OK;
 }
 
-static orm_driver_bytes_v1 view_bytes(tstr text) {
-  const orm_driver_bytes_v1 value = {text, text == NULL ? 0u : (uint64_t)tstr_len(text)};
+static orm_driver_bytes view_bytes(tstr text) {
+  const orm_driver_bytes value = {text, text == NULL ? 0u : (uint64_t)tstr_len(text)};
   return value;
 }
 
@@ -64,8 +64,8 @@ static orm_status_t view_comparison(orm_compare_t comparison, uint32_t *out) {
 }
 
 /* out is an internal temporary, not the caller's partially constructed DTO. */
-static orm_status_t view_value(const orm_owned_value *owned, orm_driver_value_v1 *out) {
-  const orm_driver_header_v1 header = VIEW_HEADER(orm_driver_value_v1);
+static orm_status_t view_value(const orm_owned_value *owned, orm_driver_value *out) {
+  const orm_driver_header header = VIEW_HEADER(orm_driver_value);
   memset(out, 0, sizeof(*out));
   out->header = header;
   switch (owned->kind) {
@@ -139,7 +139,7 @@ static orm_status_t ORM_DRIVER_CALL view_describe(const void *context,
 }
 
 static orm_status_t ORM_DRIVER_CALL view_column(const void *context, uint64_t index,
-    orm_driver_bytes_v1 *out, orm_error_t *error) {
+    orm_driver_bytes *out, orm_error_t *error) {
   const orm_query_plan *plan = context;
   if (out != NULL) memset(out, 0, sizeof(*out));
   if (plan == NULL || out == NULL) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
@@ -151,7 +151,7 @@ static orm_status_t ORM_DRIVER_CALL view_column(const void *context, uint64_t in
 }
 
 static orm_status_t ORM_DRIVER_CALL view_alias(const void *context, uint64_t index,
-    orm_driver_bytes_v1 *out, orm_error_t *error) {
+    orm_driver_bytes *out, orm_error_t *error) {
   const orm_query_plan *plan = context;
   if (out) memset(out, 0, sizeof(*out));
   if (!plan || !out) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
@@ -174,7 +174,7 @@ static orm_status_t ORM_DRIVER_CALL view_function(const void *context, uint64_t 
 }
 
 static orm_status_t ORM_DRIVER_CALL view_group(const void *context, uint64_t index,
-    orm_driver_bytes_v1 *out, orm_error_t *error) {
+    orm_driver_bytes *out, orm_error_t *error) {
   const orm_query_plan *plan = context;
   if (out) memset(out, 0, sizeof(*out));
   if (!plan || !out) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
@@ -192,7 +192,7 @@ static orm_status_t ORM_DRIVER_CALL view_having(const void *context, uint64_t in
   if (!plan) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
   if (index >= vec_size(&plan->having)) return view_result(error, ORM_STATUS_OUT_OF_RANGE);
   const orm_predicate *term = vec_at_const(&plan->having, (size_t)index);
-  orm_driver_value_v1 value;
+  orm_driver_value value;
   uint32_t comparison;
   status = view_comparison(term->comparison, &comparison);
   if (status == ORM_STATUS_OK) status = view_value(&term->value, &value);
@@ -236,12 +236,12 @@ static orm_status_t ORM_DRIVER_CALL view_order_at(const void *context, uint64_t 
 }
 
 static orm_status_t ORM_DRIVER_CALL view_assignment(const void *context, uint64_t index,
-    orm_driver_assignment_v1 *out, orm_error_t *error) {
+    orm_driver_assignment *out, orm_error_t *error) {
   const orm_query_plan *plan = context;
   const size_t bytes = plan && plan->has_adjustments
       ? sizeof(orm_driver_adjustment) : sizeof(*out);
   orm_status_t status = view_output_begin(out, bytes);
-  orm_driver_value_v1 value;
+  orm_driver_value value;
   if (status != ORM_STATUS_OK) return view_result(error, status);
   if (plan == NULL) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
   if (index >= (uint64_t)vec_size(&plan->assignments))
@@ -259,12 +259,12 @@ static orm_status_t ORM_DRIVER_CALL view_assignment(const void *context, uint64_
 }
 
 static orm_status_t ORM_DRIVER_CALL view_predicate(const void *context, uint64_t index,
-    orm_driver_predicate_v1 *out, orm_error_t *error) {
+    orm_driver_predicate *out, orm_error_t *error) {
   const orm_query_plan *plan = context;
   const size_t bytes = plan && plan->has_groups
       ? sizeof(orm_driver_grouped_predicate) : sizeof(*out);
   orm_status_t status = view_output_begin(out, bytes);
-  orm_driver_value_v1 value;
+  orm_driver_value value;
   uint32_t comparison;
   if (status != ORM_STATUS_OK) return view_result(error, status);
   if (plan == NULL) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
@@ -284,10 +284,10 @@ static orm_status_t ORM_DRIVER_CALL view_predicate(const void *context, uint64_t
 }
 
 static orm_status_t ORM_DRIVER_CALL view_parameter(const void *context, uint64_t index,
-    orm_driver_value_v1 *out, orm_error_t *error) {
+    orm_driver_value *out, orm_error_t *error) {
   orm_status_t status = view_output_begin(out, sizeof(*out));
   const orm_query_plan *plan = context;
-  orm_driver_value_v1 value;
+  orm_driver_value value;
   if (status != ORM_STATUS_OK) return view_result(error, status);
   if (plan == NULL) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
   if (index >= (uint64_t)vec_size(&plan->raw_parameters))
@@ -309,19 +309,19 @@ static const orm_driver_aggregate_ops aggregate_ops = {
     {{VIEW_HEADER(orm_driver_aggregate_ops), view_describe, view_column, view_order_at},
      view_alias, view_join},
     view_function, view_group, view_having};
-static const orm_driver_plan_value_ops_v1 value_ops = {
-    VIEW_HEADER(orm_driver_plan_value_ops_v1), view_assignment, view_predicate, view_parameter};
+static const orm_driver_plan_value_ops value_ops = {
+    VIEW_HEADER(orm_driver_plan_value_ops), view_assignment, view_predicate, view_parameter};
 
 const orm_driver_plan_metadata_ops *orm_driver_plan_metadata_services(void) {
   return &metadata_ops;
 }
 
-const orm_driver_plan_value_ops_v1 *orm_driver_plan_value_services_v1(void) {
+const orm_driver_plan_value_ops *orm_driver_plan_value_services(void) {
   return &value_ops;
 }
 
 orm_status_t orm_driver_plan_borrow(const orm_query_plan *plan,
-    orm_driver_plan_view_v1 *out, orm_error_t *error) {
+    orm_driver_plan_view *out, orm_error_t *error) {
   uint32_t kind;
   if (out != NULL) memset(out, 0, sizeof(*out));
   if (plan == NULL || out == NULL) return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
@@ -331,13 +331,13 @@ orm_status_t orm_driver_plan_borrow(const orm_query_plan *plan,
     return view_result(error, ORM_STATUS_INVALID_ARGUMENT);
   orm_status_t status = view_kind(plan->kind, &kind);
   if (status != ORM_STATUS_OK) return view_result(error, status);
-  orm_driver_plan_view_v1 view = {
-      VIEW_HEADER(orm_driver_plan_view_v1), plan,
+  orm_driver_plan_view view = {
+      VIEW_HEADER(orm_driver_plan_view), plan,
       VIEW_TABLE(&metadata_ops), VIEW_TABLE(&value_ops)};
   if (orm_plan_aggregated(plan))
-    view.metadata = (orm_driver_table_v1)VIEW_TABLE(&aggregate_ops);
+    view.metadata = (orm_driver_table)VIEW_TABLE(&aggregate_ops);
   else if (orm_plan_aliased(plan) || vec_size(&plan->joins))
-    view.metadata = (orm_driver_table_v1)VIEW_TABLE(&select_ops);
+    view.metadata = (orm_driver_table)VIEW_TABLE(&select_ops);
   memcpy(out, &view, sizeof(view));
   return view_result(error, ORM_STATUS_OK);
 }

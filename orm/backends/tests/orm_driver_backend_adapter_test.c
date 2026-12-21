@@ -12,7 +12,7 @@
 
 typedef struct adapter_plan {
   orm_driver_plan_meta meta;
-  orm_driver_assignment_v1 assignment;
+  orm_driver_assignment assignment;
 } adapter_plan;
 
 typedef struct fake_backend_state {
@@ -52,14 +52,14 @@ static orm_status_t ORM_DRIVER_CALL plan_describe(
 
 static orm_status_t ORM_DRIVER_CALL plan_column(
     const void *context, uint64_t index,
-    orm_driver_bytes_v1 *out, orm_error_t *error) {
+    orm_driver_bytes *out, orm_error_t *error) {
   (void)context; (void)index; (void)out; (void)error;
   return ORM_STATUS_OUT_OF_RANGE;
 }
 
 static orm_status_t ORM_DRIVER_CALL plan_assignment(
     const void *context, uint64_t index,
-    orm_driver_assignment_v1 *out, orm_error_t *error) {
+    orm_driver_assignment *out, orm_error_t *error) {
   (void)error;
   if (index != 0u) return ORM_STATUS_OUT_OF_RANGE;
   *out = ((const adapter_plan *)context)->assignment;
@@ -68,14 +68,14 @@ static orm_status_t ORM_DRIVER_CALL plan_assignment(
 
 static orm_status_t ORM_DRIVER_CALL plan_predicate(
     const void *context, uint64_t index,
-    orm_driver_predicate_v1 *out, orm_error_t *error) {
+    orm_driver_predicate *out, orm_error_t *error) {
   (void)context; (void)index; (void)out; (void)error;
   return ORM_STATUS_OUT_OF_RANGE;
 }
 
 static orm_status_t ORM_DRIVER_CALL plan_parameter(
     const void *context, uint64_t index,
-    orm_driver_value_v1 *out, orm_error_t *error) {
+    orm_driver_value *out, orm_error_t *error) {
   (void)context; (void)index; (void)out; (void)error;
   return ORM_STATUS_OUT_OF_RANGE;
 }
@@ -83,42 +83,42 @@ static orm_status_t ORM_DRIVER_CALL plan_parameter(
 static const orm_driver_plan_metadata_ops plan_metadata_ops = {
     H(orm_driver_plan_metadata_ops),
     plan_describe, plan_column, NULL};
-static const orm_driver_plan_value_ops_v1 plan_value_ops = {
-    H(orm_driver_plan_value_ops_v1),
+static const orm_driver_plan_value_ops plan_value_ops = {
+    H(orm_driver_plan_value_ops),
     plan_assignment, plan_predicate, plan_parameter};
 
-static orm_driver_limits_v1 adapter_limits(void) {
-  const orm_driver_limits_v1 limits = {
-      H(orm_driver_limits_v1),
+static orm_driver_limits adapter_limits(void) {
+  const orm_driver_limits limits = {
+      H(orm_driver_limits),
       8u, 8u, 8u, 8u, 1024u, 1024u, 16u, 4096u};
   return limits;
 }
 
-static orm_driver_plan_view_v1 adapter_view(adapter_plan *plan) {
-  const orm_driver_plan_view_v1 view = {
-      H(orm_driver_plan_view_v1), plan,
+static orm_driver_plan_view adapter_view(adapter_plan *plan) {
+  const orm_driver_plan_view view = {
+      H(orm_driver_plan_view), plan,
       TABLE(&plan_metadata_ops), TABLE(&plan_value_ops)};
   return view;
 }
 
 static void adapter_plan_raw(adapter_plan *plan, const char *sql) {
   memset(plan, 0, sizeof(*plan));
-  plan->meta.header = (orm_driver_header_v1)H(orm_driver_plan_meta);
+  plan->meta.header = (orm_driver_header)H(orm_driver_plan_meta);
   plan->meta.kind = ORM_DRIVER_PLAN_RAW_SQL;
-  plan->meta.raw_sql = (orm_driver_bytes_v1){sql, strlen(sql)};
+  plan->meta.raw_sql = (orm_driver_bytes){sql, strlen(sql)};
 }
 
 static void adapter_plan_insert(adapter_plan *plan) {
   memset(plan, 0, sizeof(*plan));
-  plan->meta.header = (orm_driver_header_v1)H(orm_driver_plan_meta);
+  plan->meta.header = (orm_driver_header)H(orm_driver_plan_meta);
   plan->meta.kind = ORM_DRIVER_PLAN_INSERT;
-  plan->meta.table = (orm_driver_bytes_v1){"items", 5u};
+  plan->meta.table = (orm_driver_bytes){"items", 5u};
   plan->meta.assignment_count = 1u;
   plan->assignment.header =
-      (orm_driver_header_v1)H(orm_driver_assignment_v1);
-  plan->assignment.column = (orm_driver_bytes_v1){"value", 5u};
+      (orm_driver_header)H(orm_driver_assignment);
+  plan->assignment.column = (orm_driver_bytes){"value", 5u};
   plan->assignment.value.header =
-      (orm_driver_header_v1)H(orm_driver_value_v1);
+      (orm_driver_header)H(orm_driver_value);
   plan->assignment.value.kind = ORM_VALUE_INT64;
   plan->assignment.value.data.sint = 7;
 }
@@ -342,10 +342,10 @@ static orm_status_t fake_factory(
   return ORM_STATUS_OK;
 }
 
-static orm_driver_connection_v1 connection(void) {
-  orm_driver_connection_v1 out;
+static orm_driver_connection connection(void) {
+  orm_driver_connection out;
   orm_config_t config;
-  orm_driver_limits_v1 limits = adapter_limits();
+  orm_driver_limits limits = adapter_limits();
   orm_error_t error;
   memset(&out, 0, sizeof(out));
   orm_config(&config);
@@ -359,53 +359,53 @@ static orm_driver_connection_v1 connection(void) {
 spec("Driver backend DTO bridge") {
   it("rejects a previous Driver ABI on either the connection or its operation table") {
     enum { PREVIOUS_DRIVER_ABI = ORM_DRIVER_ABI_VERSION - 1u };
-    orm_driver_connection_v1 c = connection();
-    const orm_driver_connection_ops_v2 *original = c.ops.data;
-    orm_driver_connection_ops_v2 ops = *original;
+    orm_driver_connection c = connection();
+    const orm_driver_connection_ops *original = c.ops.data;
+    orm_driver_connection_ops ops = *original;
     orm_error_t error;
     c.ops.data = &ops;
     c.header.abi_version = PREVIOUS_DRIVER_ABI;
-    check_equal(orm_driver_validate_connection_v1(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
+    check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_ABI_MISMATCH);
     c.header.abi_version = ORM_DRIVER_ABI_VERSION;
     ops.header.abi_version = PREVIOUS_DRIVER_ABI;
-    check_equal(orm_driver_validate_connection_v1(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
+    check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_ABI_MISMATCH);
     original->destroy(c.context);
   }
 
   it("requires the complete connection table even for synchronous capabilities") {
-    orm_driver_connection_v1 c = connection();
-    const orm_driver_connection_ops_v2 *original = c.ops.data;
-    orm_driver_connection_ops_v2 ops = *original;
+    orm_driver_connection c = connection();
+    const orm_driver_connection_ops *original = c.ops.data;
+    orm_driver_connection_ops ops = *original;
     orm_error_t error;
     c.ops.data = &ops;
-    const uint32_t prefix = (uint32_t)offsetof(orm_driver_connection_ops_v2, open_async_cursor);
+    const uint32_t prefix = (uint32_t)offsetof(orm_driver_connection_ops, open_async_cursor);
     c.ops.bytes = prefix;
-    check_equal(orm_driver_validate_connection_v1(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
+    check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_ABI_MISMATCH);
     c.ops.bytes = sizeof(ops);
     ops.header.struct_size = prefix;
-    check_equal(orm_driver_validate_connection_v1(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
+    check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_ABI_MISMATCH);
     ops.header.struct_size = prefix + 1u;
-    check_equal(orm_driver_validate_connection_v1(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
+    check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_ABI_MISMATCH);
     ops.header.struct_size = sizeof(ops);
     ops.open_async_cursor = NULL;
-    check_equal(orm_driver_validate_connection_v1(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
+    check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_OK);
     original->destroy(c.context);
   }
 
   it("wraps command execution with a materialized local plan") {
-    orm_driver_connection_v1 c = connection();
-    const orm_driver_connection_ops_v2 *ops =
-        (const orm_driver_connection_ops_v2 *)c.ops.data;
+    orm_driver_connection c = connection();
+    const orm_driver_connection_ops *ops =
+        (const orm_driver_connection_ops *)c.ops.data;
     adapter_plan plan;
     adapter_plan_insert(&plan);
-    orm_driver_plan_view_v1 view = adapter_view(&plan);
-    orm_driver_limits_v1 limits = adapter_limits();
+    orm_driver_plan_view view = adapter_view(&plan);
+    orm_driver_limits limits = adapter_limits();
     orm_error_t error;
     uint64_t affected = 0u;
 
@@ -419,25 +419,25 @@ spec("Driver backend DTO bridge") {
   }
 
   it("keeps the exact materialized plan alive for cursor lifetime") {
-    orm_driver_connection_v1 c = connection();
-    const orm_driver_connection_ops_v2 *ops =
-        (const orm_driver_connection_ops_v2 *)c.ops.data;
+    orm_driver_connection c = connection();
+    const orm_driver_connection_ops *ops =
+        (const orm_driver_connection_ops *)c.ops.data;
     adapter_plan plan;
     adapter_plan_raw(&plan, "select 1");
-    orm_driver_plan_view_v1 view = adapter_view(&plan);
-    orm_driver_limits_v1 limits = adapter_limits();
-    orm_driver_cursor_v1 cursor;
+    orm_driver_plan_view view = adapter_view(&plan);
+    orm_driver_limits limits = adapter_limits();
+    orm_driver_cursor cursor;
     orm_error_t error;
     memset(&cursor, 0, sizeof(cursor));
 
     check_equal(ops->open_cursor(
                     c.context, &view, &limits, &cursor, &error),
                 ORM_STATUS_OK);
-    const orm_driver_cursor_ops_v1 *cursor_ops =
-        (const orm_driver_cursor_ops_v1 *)cursor.ops.data;
-    orm_driver_step_v1 step;
+    const orm_driver_cursor_ops *cursor_ops =
+        (const orm_driver_cursor_ops *)cursor.ops.data;
+    orm_driver_step step;
     memset(&step, 0, sizeof(step));
-    step.header = (orm_driver_header_v1)H(orm_driver_step_v1);
+    step.header = (orm_driver_header)H(orm_driver_step);
     cserde_reader reader;
     memset(&reader, 0, sizeof(reader));
     check_equal(cursor_ops->next(
@@ -465,10 +465,10 @@ spec("Driver backend DTO bridge") {
   }
 
   it("wraps transaction command savepoint commit and destruction") {
-    orm_driver_connection_v1 c = connection();
-    const orm_driver_connection_ops_v2 *ops =
-        (const orm_driver_connection_ops_v2 *)c.ops.data;
-    orm_driver_transaction_v1 transaction;
+    orm_driver_connection c = connection();
+    const orm_driver_connection_ops *ops =
+        (const orm_driver_connection_ops *)c.ops.data;
+    orm_driver_transaction transaction;
     orm_error_t error;
     memset(&transaction, 0, sizeof(transaction));
 
@@ -476,13 +476,13 @@ spec("Driver backend DTO bridge") {
                     c.context, ORM_ISOLATION_SERIALIZABLE,
                     &transaction, &error),
                 ORM_STATUS_OK);
-    const orm_driver_transaction_ops_v1 *tx_ops =
-        (const orm_driver_transaction_ops_v1 *)transaction.ops.data;
+    const orm_driver_transaction_ops *tx_ops =
+        (const orm_driver_transaction_ops *)transaction.ops.data;
 
     adapter_plan plan;
     adapter_plan_insert(&plan);
-    orm_driver_plan_view_v1 view = adapter_view(&plan);
-    orm_driver_limits_v1 limits = adapter_limits();
+    orm_driver_plan_view view = adapter_view(&plan);
+    orm_driver_limits limits = adapter_limits();
     uint64_t affected = 0u;
     check_equal(tx_ops->execute_command(
                     transaction.context, &view, &limits,
@@ -490,7 +490,7 @@ spec("Driver backend DTO bridge") {
                 ORM_STATUS_OK);
     check_equal(affected, UINT64_C(22));
 
-    const orm_driver_bytes_v1 name = {"sp1", 3u};
+    const orm_driver_bytes name = {"sp1", 3u};
     check_equal(tx_ops->savepoint(
                     transaction.context, name, &error),
                 ORM_STATUS_OK);
@@ -504,8 +504,8 @@ spec("Driver backend DTO bridge") {
   }
 
   it("clears connection output when the backend factory fails") {
-    orm_driver_connection_v1 out;
-    orm_driver_limits_v1 limits = adapter_limits();
+    orm_driver_connection out;
+    orm_driver_limits limits = adapter_limits();
     orm_config_t config;
     orm_error_t error;
     memset(&out, 0xa5, sizeof(out));
@@ -515,7 +515,7 @@ spec("Driver backend DTO bridge") {
     check_equal(orm_driver_backend_connection_create(
                     NULL, &config, &limits, &out, &error),
                 ORM_STATUS_INVALID_ARGUMENT);
-    const orm_driver_connection_v1 zero = {0};
+    const orm_driver_connection zero = {0};
     check_equal(memcmp(&out, &zero, sizeof(out)), 0);
   }
 }

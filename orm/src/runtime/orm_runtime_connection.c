@@ -40,8 +40,8 @@ static orm_status_t runtime_begin_connect(
   return runtime_result(error, status, message);
 }
 
-static orm_driver_limits_v1 runtime_driver_limits(const orm_limits *limits) {
-  orm_driver_limits_v1 out;
+static orm_driver_limits runtime_driver_limits(const orm_limits *limits) {
+  orm_driver_limits out;
   memset(&out, 0, sizeof(out));
   out.header.struct_size = (uint32_t)sizeof(out);
   out.header.abi_version = ORM_DRIVER_ABI_VERSION;
@@ -60,8 +60,8 @@ typedef struct orm_runtime_backend {
   orm_runtime_t *runtime;
   orm_runtime_driver *driver;
   cmeta_plugin_lease plugin_lease;
-  orm_driver_connection_v1 native;
-  orm_driver_connection_ops_v2 ops;
+  orm_driver_connection native;
+  orm_driver_connection_ops ops;
 } orm_runtime_backend;
 
 static void runtime_backend_destroy(void *context) {
@@ -87,8 +87,8 @@ static void runtime_backend_destroy(void *context) {
 }
 
 typedef struct orm_runtime_cursor {
-  orm_driver_cursor_v1 native;
-  orm_driver_cursor_ops_v1 ops;
+  orm_driver_cursor native;
+  orm_driver_cursor_ops ops;
   uint64_t execution_models;
   char error_message[ORM_C_ERROR_MESSAGE_CAPACITY];
 } orm_runtime_cursor;
@@ -114,9 +114,9 @@ static orm_row_cursor_step runtime_cursor_next(
     return out;
   }
 
-  orm_driver_step_v1 step;
+  orm_driver_step step;
   memset(&step, 0, sizeof(step));
-  step.header = (orm_driver_header_v1)RUNTIME_HEADER(orm_driver_step_v1);
+  step.header = (orm_driver_header)RUNTIME_HEADER(orm_driver_step);
   orm_error_t error;
   orm_error_init(&error);
   const orm_status_t status =
@@ -251,7 +251,7 @@ static orm_status_t runtime_driver_open_cursor(
     return runtime_result(error, ORM_STATUS_OUT_OF_MEMORY,
                           "allocate runtime driver cursor adapter");
 
-  orm_driver_plan_view_v1 view;
+  orm_driver_plan_view view;
   memset(&view, 0, sizeof(view));
   orm_status_t status = orm_driver_plan_borrow(plan, &view, error);
   if (status != ORM_STATUS_OK) {
@@ -259,8 +259,8 @@ static orm_status_t runtime_driver_open_cursor(
     return status;
   }
 
-  const orm_driver_limits_v1 driver_limits = runtime_driver_limits(limits);
-  orm_driver_cursor_v1 native;
+  const orm_driver_limits driver_limits = runtime_driver_limits(limits);
+  orm_driver_cursor native;
   memset(&native, 0, sizeof(native));
   if (async_config != NULL && open_async == NULL) {
     free(cursor);
@@ -274,7 +274,7 @@ static orm_status_t runtime_driver_open_cursor(
     return status;
   }
 
-  status = orm_driver_validate_cursor_v1(
+  status = orm_driver_validate_cursor(
       &native, (uint32_t)sizeof(native), driver->capabilities, error);
   if (status != ORM_STATUS_OK) {
     /* A driver that reports successful creation with an invalid ownership
@@ -334,12 +334,12 @@ static orm_status_t runtime_driver_execute_command(
     return runtime_result(error, ORM_STATUS_INVALID_ARGUMENT,
                           "invalid runtime driver command execution");
 
-  orm_driver_plan_view_v1 view;
+  orm_driver_plan_view view;
   memset(&view, 0, sizeof(view));
   orm_status_t status = orm_driver_plan_borrow(plan, &view, error);
   if (status != ORM_STATUS_OK) return status;
 
-  const orm_driver_limits_v1 driver_limits = runtime_driver_limits(limits);
+  const orm_driver_limits driver_limits = runtime_driver_limits(limits);
   status = execute_command(
       native_context, &view, &driver_limits, affected_rows, error);
   if (status != ORM_STATUS_OK) *affected_rows = 0u;
@@ -360,8 +360,8 @@ static orm_status_t runtime_backend_execute_command(
 
 typedef struct orm_runtime_transaction {
   orm_runtime_driver *driver;
-  orm_driver_transaction_v1 native;
-  orm_driver_transaction_ops_v1 ops;
+  orm_driver_transaction native;
+  orm_driver_transaction_ops ops;
 } orm_runtime_transaction;
 
 static void runtime_transaction_destroy(void *context) {
@@ -420,7 +420,7 @@ static orm_status_t runtime_transaction_savepoint(
   if (transaction == NULL || transaction->ops.savepoint == NULL)
     return runtime_result(error, ORM_STATUS_UNSUPPORTED,
                           "driver does not support savepoints");
-  const orm_driver_bytes_v1 driver_name = {name.data, name.len};
+  const orm_driver_bytes driver_name = {name.data, name.len};
   return transaction->ops.savepoint(
       transaction->native.context, driver_name, error);
 }
@@ -431,7 +431,7 @@ static orm_status_t runtime_transaction_rollback_to_savepoint(
   if (transaction == NULL || transaction->ops.rollback_to_savepoint == NULL)
     return runtime_result(error, ORM_STATUS_UNSUPPORTED,
                           "driver does not support savepoints");
-  const orm_driver_bytes_v1 driver_name = {name.data, name.len};
+  const orm_driver_bytes driver_name = {name.data, name.len};
   return transaction->ops.rollback_to_savepoint(
       transaction->native.context, driver_name, error);
 }
@@ -442,7 +442,7 @@ static orm_status_t runtime_transaction_release_savepoint(
   if (transaction == NULL || transaction->ops.release_savepoint == NULL)
     return runtime_result(error, ORM_STATUS_UNSUPPORTED,
                           "driver does not support savepoints");
-  const orm_driver_bytes_v1 driver_name = {name.data, name.len};
+  const orm_driver_bytes driver_name = {name.data, name.len};
   return transaction->ops.release_savepoint(
       transaction->native.context, driver_name, error);
 }
@@ -472,7 +472,7 @@ static orm_status_t runtime_backend_begin_transaction(
     return runtime_result(error, ORM_STATUS_OUT_OF_MEMORY,
                           "allocate runtime driver transaction adapter");
 
-  orm_driver_transaction_v1 native;
+  orm_driver_transaction native;
   memset(&native, 0, sizeof(native));
   orm_status_t status = backend->ops.begin_transaction(
       backend->native.context, isolation, &native, error);
@@ -481,7 +481,7 @@ static orm_status_t runtime_backend_begin_transaction(
     return status;
   }
 
-  status = orm_driver_validate_transaction_v1(
+  status = orm_driver_validate_transaction(
       &native, (uint32_t)sizeof(native), backend->driver->capabilities, error);
   if (status != ORM_STATUS_OK) {
     /* Successful creation with an invalid ownership descriptor is a driver ABI
@@ -542,9 +542,9 @@ static orm_status_t runtime_backend_factory(
   }
   (void)manifest;
 
-  orm_driver_connection_v1 native;
+  orm_driver_connection native;
   memset(&native, 0, sizeof(native));
-  const orm_driver_limits_v1 driver_limits = runtime_driver_limits(limits);
+  const orm_driver_limits driver_limits = runtime_driver_limits(limits);
   status = TurboDb_Driver_create(
       factory->driver->binding, config, &driver_limits, &native, error);
   if (status != ORM_STATUS_OK) {
@@ -553,7 +553,7 @@ static orm_status_t runtime_backend_factory(
     return status;
   }
 
-  status = orm_driver_validate_connection_v1(
+  status = orm_driver_validate_connection(
       &native, (uint32_t)sizeof(native), factory->driver->capabilities, error);
   if (status != ORM_STATUS_OK) {
     (void)cmeta_plugin_registry_release(&factory->runtime->plugins, &lease);
@@ -561,7 +561,7 @@ static orm_status_t runtime_backend_factory(
     return status;
   }
 
-  orm_driver_connection_ops_v2 connection_ops;
+  orm_driver_connection_ops connection_ops;
   memcpy(&connection_ops, native.ops.data, sizeof(connection_ops));
 
   orm_runtime_backend *backend =
@@ -607,7 +607,7 @@ orm_runtime_connect(orm_runtime_t *runtime, const orm_config_t *config,
   canonical_config.driver.data = driver->canonical.text;
   canonical_config.driver.len = driver->canonical.size;
   orm_runtime_factory_context factory = {runtime, driver};
-  status = orm_connect_with_factory_context_v1(
+  status = orm_connect_with_factory_context(
       &canonical_config, runtime_backend_factory, &factory,
       out_connection, error);
   runtime_finish_pending(runtime, 0);

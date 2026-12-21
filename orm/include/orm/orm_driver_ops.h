@@ -42,45 +42,45 @@ extern "C" {
 #define ORM_DRIVER_STEP_DONE UINT32_C(3)
 #define ORM_DRIVER_STEP_ERROR UINT32_C(4)
 
-typedef struct orm_driver_connection_v1 {
-  orm_driver_header_v1 header;
+typedef struct orm_driver_connection {
+  orm_driver_header header;
   void *context;
-  orm_driver_table_v1 ops;
-} orm_driver_connection_v1;
-typedef struct orm_driver_transaction_v1 {
-  orm_driver_header_v1 header;
+  orm_driver_table ops;
+} orm_driver_connection;
+typedef struct orm_driver_transaction {
+  orm_driver_header header;
   void *context;
-  orm_driver_table_v1 ops;
-} orm_driver_transaction_v1;
-typedef struct orm_driver_cursor_v1 {
-  orm_driver_header_v1 header;
+  orm_driver_table ops;
+} orm_driver_transaction;
+typedef struct orm_driver_cursor {
+  orm_driver_header header;
   void *context;
-  orm_driver_table_v1 ops;
-} orm_driver_cursor_v1;
-typedef struct orm_driver_step_v1 {
-  orm_driver_header_v1 header;
+  orm_driver_table ops;
+} orm_driver_cursor;
+typedef struct orm_driver_step {
+  orm_driver_header header;
   uint32_t kind;
   uint32_t reserved;
   cflow_waitable waitable;
-} orm_driver_step_v1;
+} orm_driver_step;
 
 typedef void (ORM_DRIVER_CALL *orm_driver_destroy_fn)(void *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_open_cursor_fn)(
-    void *, const orm_driver_plan_view_v1 *, const orm_driver_limits_v1 *,
-    orm_driver_cursor_v1 *, orm_error_t *);
+    void *, const orm_driver_plan_view *, const orm_driver_limits *,
+    orm_driver_cursor *, orm_error_t *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_open_async_cursor_fn)(void *,
-    const orm_driver_plan_view_v1 *, const orm_driver_limits_v1 *,
-    const orm_async_config_t *, orm_driver_cursor_v1 *, orm_error_t *);
+    const orm_driver_plan_view *, const orm_driver_limits *,
+    const orm_async_config_t *, orm_driver_cursor *, orm_error_t *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_command_fn)(
-    void *, const orm_driver_plan_view_v1 *, const orm_driver_limits_v1 *,
+    void *, const orm_driver_plan_view *, const orm_driver_limits *,
     uint64_t *, orm_error_t *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_begin_fn)(
-    void *, orm_isolation_t, orm_driver_transaction_v1 *, orm_error_t *);
+    void *, orm_isolation_t, orm_driver_transaction *, orm_error_t *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_finish_fn)(void *, orm_error_t *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_savepoint_fn)(
-    void *, orm_driver_bytes_v1, orm_error_t *);
+    void *, orm_driver_bytes, orm_error_t *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_next_fn)(
-    void *, cserde_reader *, orm_driver_step_v1 *, orm_error_t *);
+    void *, cserde_reader *, orm_driver_step *, orm_error_t *);
 typedef void (ORM_DRIVER_CALL *orm_driver_cancel_fn)(void *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_shape_fn)(
     void *, const cmeta_data_desc *, orm_error_t *);
@@ -95,20 +95,20 @@ typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_submit_fn)(
     void *, void *, orm_driver_work_fn, orm_driver_complete_fn,
     void *, void **, orm_error_t *);
 typedef orm_status_t (ORM_DRIVER_CALL *orm_driver_create_fn)(
-    void *, const orm_config_t *, const orm_driver_limits_v1 *,
-    orm_driver_connection_v1 *, orm_error_t *);
+    void *, const orm_config_t *, const orm_driver_limits *,
+    orm_driver_connection *, orm_error_t *);
 
-typedef struct orm_driver_connection_ops_v2 {
-  orm_driver_header_v1 header;
+typedef struct orm_driver_connection_ops {
+  orm_driver_header header;
   orm_driver_destroy_fn destroy;
   orm_driver_open_cursor_fn open_cursor;
   orm_driver_command_fn execute_command;
   orm_driver_begin_fn begin_transaction;
   /* The field must be present. NULL means no async support. */
   orm_driver_open_async_cursor_fn open_async_cursor;
-} orm_driver_connection_ops_v2;
-typedef struct orm_driver_transaction_ops_v1 {
-  orm_driver_header_v1 header;
+} orm_driver_connection_ops;
+typedef struct orm_driver_transaction_ops {
+  orm_driver_header header;
   orm_driver_destroy_fn destroy;
   orm_driver_open_cursor_fn open_cursor;
   orm_driver_command_fn execute_command;
@@ -117,27 +117,27 @@ typedef struct orm_driver_transaction_ops_v1 {
   orm_driver_savepoint_fn savepoint;
   orm_driver_savepoint_fn rollback_to_savepoint;
   orm_driver_savepoint_fn release_savepoint;
-} orm_driver_transaction_ops_v1;
-typedef struct orm_driver_cursor_ops_v1 {
-  orm_driver_header_v1 header;
+} orm_driver_transaction_ops;
+typedef struct orm_driver_cursor_ops {
+  orm_driver_header header;
   orm_driver_next_fn next;
   /* Idempotent cancellation reports drain failures without releasing context. */
   orm_driver_finish_fn cancel;
   orm_driver_destroy_fn destroy;
   orm_driver_shape_fn configure_shape;
   orm_driver_column_count_fn column_count;
-} orm_driver_cursor_ops_v1;
-typedef struct orm_driver_lifetime_ops_v1 {
-  orm_driver_header_v1 header;
+} orm_driver_cursor_ops;
+typedef struct orm_driver_lifetime_ops {
+  orm_driver_header header;
   orm_driver_acquire_fn acquire;
   orm_driver_release_fn release;
-} orm_driver_lifetime_ops_v1;
-typedef struct orm_driver_execution_ops_v1 {
-  orm_driver_header_v1 header;
+} orm_driver_lifetime_ops;
+typedef struct orm_driver_execution_ops {
+  orm_driver_header header;
   orm_driver_submit_fn submit;
   orm_driver_cancel_fn request_cancel;
   orm_driver_release_fn release_task;
-} orm_driver_execution_ops_v1;
+} orm_driver_execution_ops;
 
 /* Successful creates transfer context ownership to matching destroy ops.
  * Failed creates clean up locally and clear outputs. Cancel only requests

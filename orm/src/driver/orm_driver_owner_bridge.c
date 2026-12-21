@@ -13,9 +13,9 @@ static void ORM_DRIVER_CALL owner_release(void *lease) {
   orm_query_release_driver_lease(lease);
 }
 
-static const orm_driver_lifetime_ops_v1 owner_services = {
-    OWNER_HEADER(orm_driver_lifetime_ops_v1), owner_acquire, owner_release};
+static const orm_driver_lifetime_ops owner_services = {
+    OWNER_HEADER(orm_driver_lifetime_ops), owner_acquire, owner_release};
 
-const orm_driver_lifetime_ops_v1 *orm_driver_owner_services_v1(void) {
+const orm_driver_lifetime_ops *orm_driver_owner_services(void) {
   return &owner_services;
 }

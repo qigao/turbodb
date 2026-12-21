@@ -59,7 +59,7 @@ static orm_runtime_t *sqlite_plugin_runtime(orm_error_t *error) {
   orm_runtime_t *runtime = NULL;
   orm_driver_load_config_t load;
   orm_driver_info_t info;
-  orm_driver_storage_capabilities_v1 storage;
+  orm_driver_storage_capabilities storage;
 
   orm_runtime_config_init(&config);
   check_equal(orm_runtime_create(&config, &runtime, error), ORM_STATUS_OK);

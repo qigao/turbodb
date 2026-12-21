@@ -17,8 +17,8 @@ static int sqlite_driver_identity;
 
 extern TurboDb_SqliteMaintenance orm_sqlite_maintenance;
 
-static const orm_driver_storage_capabilities_v1 sqlite_storage_capabilities = {
-    .header = {(uint32_t)sizeof(orm_driver_storage_capabilities_v1),
+static const orm_driver_storage_capabilities sqlite_storage_capabilities = {
+    .header = {(uint32_t)sizeof(orm_driver_storage_capabilities),
                ORM_DRIVER_STORAGE_ABI_VERSION},
     .capabilities = (ORM_DRIVER_STORAGE_CAP_ATOMIC_STATE_METADATA |
                      ORM_DRIVER_STORAGE_CAP_FILE_BACKED_CHECKPOINT |
@@ -29,7 +29,7 @@ static const orm_driver_storage_capabilities_v1 sqlite_storage_capabilities = {
     .max_checkpoint_chunk_bytes = 0u,
     .max_restore_chunk_bytes = ORM_SQLITE_MAX_RESTORE_CHUNK_BYTES};
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 sqlite_driver_storage_capabilities(void *self) {
   return self == &sqlite_driver_identity ? &sqlite_storage_capabilities : NULL;
 }
@@ -44,8 +44,8 @@ static uint64_t ORM_DRIVER_CALL sqlite_driver_execution_models(
 
 static orm_status_t ORM_DRIVER_CALL sqlite_driver_create(
     void *self, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out_connection,
+    const orm_driver_limits *limits,
+    orm_driver_connection *out_connection,
     orm_error_t *error) {
   if (self != &sqlite_driver_identity)
     return ORM_STATUS_INVALID_ARGUMENT;
@@ -53,14 +53,14 @@ static orm_status_t ORM_DRIVER_CALL sqlite_driver_create(
       orm_sqlite_backend_create, config, limits, out_connection, error);
 }
 
-static const TurboDb_Driver_vtable sqlite_driver_vtable = {
+static const orm_driver_interface_vtable sqlite_driver_vtable = {
     .implementation = "sqlite",
     .capabilities = ORM_SQLITE_DRIVER_CAPABILITIES,
     .create = sqlite_driver_create,
     .execution_models = sqlite_driver_execution_models,
     .storage_capabilities = sqlite_driver_storage_capabilities};
 
-static TurboDb_Driver sqlite_driver = {
+static orm_driver_interface sqlite_driver = {
     &sqlite_driver_identity, &sqlite_driver_vtable};
 
 static const cmeta_plugin_export sqlite_exports[] = {

@@ -14,10 +14,10 @@
 
 static int postgresql_driver_identity;
 
-static const orm_driver_storage_capabilities_v1 postgresql_storage_capabilities =
+static const orm_driver_storage_capabilities postgresql_storage_capabilities =
     ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT;
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 postgresql_driver_storage_capabilities(void *self) {
   return self == &postgresql_driver_identity ? &postgresql_storage_capabilities : NULL;
 }
@@ -31,8 +31,8 @@ static uint64_t ORM_DRIVER_CALL postgresql_driver_execution_models(
 
 static orm_status_t ORM_DRIVER_CALL postgresql_driver_create(
     void *self, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out_connection,
+    const orm_driver_limits *limits,
+    orm_driver_connection *out_connection,
     orm_error_t *error) {
   if (self != &postgresql_driver_identity)
     return ORM_STATUS_INVALID_ARGUMENT;
@@ -40,14 +40,14 @@ static orm_status_t ORM_DRIVER_CALL postgresql_driver_create(
       orm_postgres_backend_create, config, limits, out_connection, error);
 }
 
-static const TurboDb_Driver_vtable postgresql_driver_vtable = {
+static const orm_driver_interface_vtable postgresql_driver_vtable = {
     .implementation = "postgresql",
     .capabilities = ORM_POSTGRESQL_DRIVER_CAPABILITIES,
     .create = postgresql_driver_create,
     .execution_models = postgresql_driver_execution_models,
     .storage_capabilities = postgresql_driver_storage_capabilities};
 
-static TurboDb_Driver postgresql_driver = {
+static orm_driver_interface postgresql_driver = {
     &postgresql_driver_identity, &postgresql_driver_vtable};
 
 static const cmeta_plugin_export postgresql_exports[] = {{

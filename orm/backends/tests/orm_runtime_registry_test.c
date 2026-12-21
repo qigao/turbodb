@@ -94,7 +94,7 @@ spec("runtime driver registry") {
     orm_runtime_t *runtime = NULL;
     orm_error_t error;
     orm_driver_info_t info;
-    orm_driver_storage_capabilities_v1 storage;
+    orm_driver_storage_capabilities storage;
     orm_driver_load_config_t load = load_config("fixture");
 
     orm_runtime_config_init(&config);

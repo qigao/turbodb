@@ -19,7 +19,7 @@
  * usable only while the host retains a live CMeta::Plugin lease.
  */
 CMETA_INLINE cmeta_plugin_export orm_driver_plugin_export(
-    TurboDb_Driver *driver, uint64_t capabilities) {
+    orm_driver_interface *driver, uint64_t capabilities) {
 #ifdef __cplusplus
   cmeta_plugin_export entry{};
 #else

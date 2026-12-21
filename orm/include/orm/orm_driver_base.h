@@ -37,21 +37,21 @@ extern "C" {
 #endif
 
 /* Native C layout, not a serialized format or a proof of pointer validity. */
-typedef struct orm_driver_header_v1 {
+typedef struct orm_driver_header {
   uint32_t struct_size;
   uint32_t abi_version;
-} orm_driver_header_v1;
+} orm_driver_header;
 
-typedef struct orm_driver_bytes_v1 {
+typedef struct orm_driver_bytes {
   const void *data;
   uint64_t size;
-} orm_driver_bytes_v1;
+} orm_driver_bytes;
 
-typedef struct orm_driver_table_v1 {
+typedef struct orm_driver_table {
   const void *data;
   uint32_t bytes;
   uint32_t reserved;
-} orm_driver_table_v1;
+} orm_driver_table;
 
 #ifdef __cplusplus
 }

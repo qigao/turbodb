@@ -4,10 +4,10 @@
 
 #define REQUIRE(condition) do { if (!(condition)) return __LINE__; } while (0)
 
-static const orm_driver_storage_capabilities_v1 consumer_storage =
+static const orm_driver_storage_capabilities consumer_storage =
     ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT;
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 consumer_storage_capabilities(void *self) {
   return self != NULL ? &consumer_storage : NULL;
 }
@@ -18,8 +18,8 @@ static uint64_t ORM_DRIVER_CALL consumer_execution_models(void *self) {
 
 static orm_status_t ORM_DRIVER_CALL consumer_create(
     void *self, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out_connection, orm_error_t *error) {
+    const orm_driver_limits *limits,
+    orm_driver_connection *out_connection, orm_error_t *error) {
   (void)self;
   if (config == NULL || limits == NULL ||
       out_connection == NULL || error == NULL)
@@ -33,13 +33,13 @@ static orm_status_t ORM_DRIVER_CALL consumer_create(
 
 int main(void) {
   static unsigned consumer_state;
-  static const TurboDb_Driver_vtable vtable = {
+  static const orm_driver_interface_vtable vtable = {
       .implementation = "sdk-consumer",
       .capabilities = ORM_DRIVER_CAP_SELECT,
       .create = consumer_create,
       .execution_models = consumer_execution_models,
       .storage_capabilities = consumer_storage_capabilities};
-  TurboDb_Driver driver = TurboDb_Driver_bind(&consumer_state, &vtable);
+  orm_driver_interface driver = TurboDb_Driver_bind(&consumer_state, &vtable);
   cmeta_plugin_export entry =
       orm_driver_plugin_export(&driver, ORM_DRIVER_CAP_SELECT);
   cmeta_plugin_manifest manifest = {

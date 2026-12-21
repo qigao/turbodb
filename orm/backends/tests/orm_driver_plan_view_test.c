@@ -11,10 +11,10 @@ enum { TEST_ITEMS = 16, TEST_BYTES = 1024, TEST_SENTINEL = 0xa5 };
 static orm_query_plan plan;
 static orm_limits limits;
 static orm_error_t error;
-static orm_driver_plan_view_v1 view;
+static orm_driver_plan_view view;
 
-static orm_driver_header_v1 test_header(size_t size) {
-  orm_driver_header_v1 header = {(uint32_t)size, ORM_DRIVER_ABI_VERSION};
+static orm_driver_header test_header(size_t size) {
+  orm_driver_header header = {(uint32_t)size, ORM_DRIVER_ABI_VERSION};
   return header;
 }
 static void init(orm_query_kind kind) {
@@ -27,8 +27,8 @@ static void borrow(void) {
   check_not_null(view.metadata.data); check_not_null(view.values.data);
 }
 static const orm_driver_plan_metadata_ops *metadata(void) { return view.metadata.data; }
-static const orm_driver_plan_value_ops_v1 *values(void) { return view.values.data; }
-static void bytes_equal(orm_driver_bytes_v1 bytes, const void *expected, size_t size) {
+static const orm_driver_plan_value_ops *values(void) { return view.values.data; }
+static void bytes_equal(orm_driver_bytes bytes, const void *expected, size_t size) {
   check_equal(bytes.size, (uint64_t)size);
   if (size != 0u) {
     check_not_null(bytes.data);
@@ -37,11 +37,11 @@ static void bytes_equal(orm_driver_bytes_v1 bytes, const void *expected, size_t 
 }
 static void payload_zero(const void *object, size_t size) {
   const unsigned char *p = object;
-  for (size_t i = sizeof(orm_driver_header_v1); i < size; ++i)
+  for (size_t i = sizeof(orm_driver_header); i < size; ++i)
     check_equal(p[i], (unsigned char)0);
 }
 static void poison(void *object, size_t size) {
-  const orm_driver_header_v1 header = test_header(size);
+  const orm_driver_header header = test_header(size);
   memset(object, TEST_SENTINEL, size);
   memcpy(object, &header, sizeof(header));
 }
@@ -80,7 +80,7 @@ spec("driver read-only native plan views") {
     check_equal(info.group_count, UINT64_C(1));
     check_equal(info.having_count, UINT64_C(1));
     const orm_driver_aggregate_ops *ops = view.metadata.data;
-    orm_driver_bytes_v1 name;
+    orm_driver_bytes name;
     REQUIRE_OK(ops->group_at(view.context, 0, &name, &error));
     bytes_equal(name, "app.records.k", 13u);
     REQUIRE_OK(metadata()->column_at(view.context, 1, &name, &error));
@@ -119,7 +119,7 @@ spec("driver read-only native plan views") {
     REQUIRE_OK((metadata()->describe)(view.context, &full.meta, &error));
     check_equal(full.meta.flags, ORM_DRIVER_PLAN_ALIASED | ORM_DRIVER_PLAN_JOINED);
     check_equal(full.join_count, UINT64_C(2));
-    orm_driver_bytes_v1 label;
+    orm_driver_bytes label;
     REQUIRE_OK(ops->alias_at(view.context, 0, &label, &error));
     bytes_equal(label, "teamId", 6u);
     check_equal(ops->alias_at(view.context, 1, &label, &error), ORM_STATUS_OUT_OF_RANGE);
@@ -175,7 +175,7 @@ spec("driver read-only native plan views") {
     REQUIRE_OK(orm_plan_add_bind(&plan, orm_u64(UINT64_MAX), &limits, &error));
     const orm_query_plan snapshot = plan;
     borrow();
-    orm_driver_value_v1 value; INIT_DTO(value);
+    orm_driver_value value; INIT_DTO(value);
     REQUIRE_OK(values()->raw_parameter_at(view.context, 1u, &value, &error));
     check_equal(value.kind, (uint32_t)ORM_VALUE_UINT64); check_equal(value.data.uint, UINT64_MAX);
     REQUIRE_OK(values()->raw_parameter_at(view.context, 0u, &value, &error));
@@ -197,7 +197,7 @@ spec("driver read-only native plan views") {
       orm_f64(1.25), orm_bool(0), orm_bool(1)};
     for (size_t i = 0u; i < sizeof(inputs)/sizeof(inputs[0]); ++i)
       REQUIRE_OK(orm_plan_add_bind(&plan, inputs[i], &limits, &error));
-    borrow(); orm_driver_value_v1 value; INIT_DTO(value);
+    borrow(); orm_driver_value value; INIT_DTO(value);
     for (size_t i = 0u; i < sizeof(inputs)/sizeof(inputs[0]); ++i) {
       REQUIRE_OK(values()->raw_parameter_at(view.context, i, &value, &error));
       check_equal(value.kind, (uint32_t)inputs[i].kind); check_equal(value.reserved, 0u);
@@ -217,7 +217,7 @@ spec("driver read-only native plan views") {
     init(ORM_QUERY_RAW);
     for (size_t i = 0u; i < sizeof(inputs)/sizeof(inputs[0]); ++i)
       REQUIRE_OK(orm_plan_add_bind(&plan, inputs[i], &limits, &error));
-    borrow(); orm_driver_value_v1 value; INIT_DTO(value);
+    borrow(); orm_driver_value value; INIT_DTO(value);
     for (size_t i = 0u; i < sizeof(inputs)/sizeof(inputs[0]); ++i) {
       REQUIRE_OK(values()->raw_parameter_at(view.context, i, &value, &error));
       check_equal(value.kind, (uint32_t)inputs[i].kind);
@@ -238,7 +238,7 @@ spec("driver read-only native plan views") {
     borrow(); REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
     check_equal(meta.column_count, UINT64_C(2));
     check_equal(meta.flags & ORM_DRIVER_PLAN_SELECT_ALL, 0u);
-    orm_driver_bytes_v1 column = {0};
+    orm_driver_bytes column = {0};
     REQUIRE_OK(metadata()->column_at(view.context, 1u, &column, &error)); bytes_equal(column, "name", 4u);
     REQUIRE_OK(metadata()->column_at(view.context, 0u, &column, &error)); bytes_equal(column, "id", 2u);
   }
@@ -289,7 +289,7 @@ spec("driver read-only native plan views") {
     init(ORM_QUERY_UPDATE);
     REQUIRE_OK(orm_plan_add_assignment(&plan, orm_view("id"), orm_u64(UINT64_MAX), &limits, &error));
     REQUIRE_OK(orm_plan_add_assignment(&plan, orm_view("name"), orm_null(), &limits, &error));
-    borrow(); orm_driver_assignment_v1 assignment; INIT_DTO(assignment);
+    borrow(); orm_driver_assignment assignment; INIT_DTO(assignment);
     REQUIRE_OK(values()->assignment_at(view.context, 0u, &assignment, &error));
     bytes_equal(assignment.column, "id", 2u); check_equal(assignment.value.data.uint, UINT64_MAX);
     check_equal(assignment.value.header.struct_size, (uint32_t)sizeof(assignment.value));
@@ -306,7 +306,7 @@ spec("driver read-only native plan views") {
     orm_driver_plan_meta meta; INIT_DTO(meta);
     REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
     check_equal(meta.flags, ORM_DRIVER_PLAN_ARITHMETIC);
-    orm_driver_assignment_v1 prefix; INIT_DTO(prefix);
+    orm_driver_assignment prefix; INIT_DTO(prefix);
     for (uint64_t i = 0; i < 2; ++i) {
       check_equal(values()->assignment_at(view.context, i, &prefix, &error), ORM_STATUS_ABI_MISMATCH);
       orm_driver_adjustment dto = {0};
@@ -327,10 +327,10 @@ spec("driver read-only native plan views") {
     orm_driver_plan_meta meta; INIT_DTO(meta);
     REQUIRE_OK((metadata()->describe)(view.context, &meta, &error));
     check_true((meta.flags & ORM_DRIVER_PLAN_GROUPED) != 0u);
-    orm_driver_predicate_v1 prefix; INIT_DTO(prefix);
+    orm_driver_predicate prefix; INIT_DTO(prefix);
     check_equal(values()->predicate_at(view.context, 0, &prefix, &error), ORM_STATUS_ABI_MISMATCH);
     orm_driver_grouped_predicate dto = {0};
-    dto.predicate.header = (orm_driver_header_v1){sizeof(dto), ORM_DRIVER_ABI_VERSION};
+    dto.predicate.header = (orm_driver_header){sizeof(dto), ORM_DRIVER_ABI_VERSION};
     REQUIRE_OK(values()->predicate_at(view.context, 1, &dto.predicate, &error));
     check_equal(dto.predicate.reserved, 0u);
     check_equal(dto.group.join_or, 1u);
@@ -343,7 +343,7 @@ spec("driver read-only native plan views") {
     init(ORM_QUERY_DELETE);
     for (size_t i = 0u; i < sizeof(comparisons)/sizeof(comparisons[0]); ++i)
       REQUIRE_OK(orm_plan_add_predicate(&plan, orm_view("id"), comparisons[i], orm_i64(-7), &limits, &error));
-    borrow(); orm_driver_predicate_v1 predicate; INIT_DTO(predicate);
+    borrow(); orm_driver_predicate predicate; INIT_DTO(predicate);
     for (size_t i = 0u; i < sizeof(comparisons)/sizeof(comparisons[0]); ++i) {
       REQUIRE_OK(values()->predicate_at(view.context, i, &predicate, &error));
       bytes_equal(predicate.column, "id", 2u); check_equal(predicate.comparison, (uint32_t)comparisons[i]);
@@ -356,16 +356,16 @@ spec("driver read-only native plan views") {
     init(ORM_QUERY_RAW); borrow();
     const uint64_t indices[] = {0u, UINT64_MAX};
     for (size_t i = 0u; i < sizeof(indices)/sizeof(indices[0]); ++i) {
-      orm_driver_bytes_v1 column; memset(&column, TEST_SENTINEL, sizeof(column));
+      orm_driver_bytes column; memset(&column, TEST_SENTINEL, sizeof(column));
       check_equal(metadata()->column_at(view.context, indices[i], &column, &error), ORM_STATUS_OUT_OF_RANGE);
       check_null(column.data); check_equal(column.size, UINT64_C(0));
-      orm_driver_assignment_v1 assignment; poison(&assignment, sizeof(assignment));
+      orm_driver_assignment assignment; poison(&assignment, sizeof(assignment));
       check_equal(values()->assignment_at(view.context, indices[i], &assignment, &error), ORM_STATUS_OUT_OF_RANGE);
       payload_zero(&assignment, sizeof(assignment));
-      orm_driver_predicate_v1 predicate; poison(&predicate, sizeof(predicate));
+      orm_driver_predicate predicate; poison(&predicate, sizeof(predicate));
       check_equal(values()->predicate_at(view.context, indices[i], &predicate, &error), ORM_STATUS_OUT_OF_RANGE);
       payload_zero(&predicate, sizeof(predicate));
-      orm_driver_value_v1 value; poison(&value, sizeof(value));
+      orm_driver_value value; poison(&value, sizeof(value));
       check_equal(values()->raw_parameter_at(view.context, indices[i], &value, &error), ORM_STATUS_OUT_OF_RANGE);
       payload_zero(&value, sizeof(value)); check_equal(value.header.struct_size, (uint32_t)sizeof(value));
       check_equal(error.status, ORM_STATUS_OUT_OF_RANGE); check_true(error.message[0] != 0);
@@ -375,10 +375,10 @@ spec("driver read-only native plan views") {
     init(ORM_QUERY_SELECT); borrow();
     orm_driver_plan_meta meta; INIT_DTO(meta);
     orm_driver_ordering order; INIT_DTO(order);
-    orm_driver_assignment_v1 assignment; INIT_DTO(assignment);
-    orm_driver_predicate_v1 predicate; INIT_DTO(predicate);
-    orm_driver_value_v1 value; INIT_DTO(value);
-    orm_driver_bytes_v1 column = {0};
+    orm_driver_assignment assignment; INIT_DTO(assignment);
+    orm_driver_predicate predicate; INIT_DTO(predicate);
+    orm_driver_value value; INIT_DTO(value);
+    orm_driver_bytes column = {0};
     check_equal((metadata()->describe)(NULL, &meta, &error), ORM_STATUS_INVALID_ARGUMENT);
     check_equal((metadata()->describe)(view.context, NULL, NULL), ORM_STATUS_INVALID_ARGUMENT);
     check_equal(metadata()->order_at(NULL, 0u, &order, &error), ORM_STATUS_INVALID_ARGUMENT);
@@ -394,11 +394,11 @@ spec("driver read-only native plan views") {
   }
   it("rejects invalid output headers without touching the caller object") {
     init(ORM_QUERY_RAW); borrow();
-    const uint32_t sizes[] = {0u, 7u, (uint32_t)sizeof(orm_driver_value_v1)-1u,
+    const uint32_t sizes[] = {0u, 7u, (uint32_t)sizeof(orm_driver_value)-1u,
                               ORM_DRIVER_DESCRIPTOR_MAX_BYTES+1u};
     for (size_t i = 0u; i < sizeof(sizes)/sizeof(sizes[0]); ++i) {
-      orm_driver_value_v1 value; poison(&value, sizeof(value)); value.header.struct_size = sizes[i];
-      const orm_driver_value_v1 snapshot = value;
+      orm_driver_value value; poison(&value, sizeof(value)); value.header.struct_size = sizes[i];
+      const orm_driver_value snapshot = value;
       const orm_status_t expected = sizes[i] > ORM_DRIVER_DESCRIPTOR_MAX_BYTES ?
         ORM_STATUS_LIMIT_EXCEEDED : ORM_STATUS_ABI_MISMATCH;
       check_equal(values()->raw_parameter_at(view.context, 0u, &value, &error), expected);
@@ -410,7 +410,7 @@ spec("driver read-only native plan views") {
     check_equal(memcmp(&meta, &snapshot, sizeof(meta)), 0);
   }
   it("preserves a valid caller header and unknown tail on success and error") {
-    struct extended_value { orm_driver_value_v1 value; unsigned char tail[TEST_ITEMS]; } extended;
+    struct extended_value { orm_driver_value value; unsigned char tail[TEST_ITEMS]; } extended;
     memset(&extended, TEST_SENTINEL, sizeof(extended));
     extended.value.header = test_header(sizeof(extended));
     init(ORM_QUERY_RAW); REQUIRE_OK(orm_plan_add_bind(&plan, orm_u64(UINT64_MAX), &limits, &error)); borrow();
@@ -437,7 +437,7 @@ spec("driver read-only native plan views") {
     borrow(); orm_driver_ordering order; poison(&order, sizeof(order));
     check_equal(metadata()->order_at(view.context, 0u, &order, &error), ORM_STATUS_INVALID_ARGUMENT);
     payload_zero(&order, sizeof(order));
-    orm_driver_predicate_v1 predicate; poison(&predicate, sizeof(predicate));
+    orm_driver_predicate predicate; poison(&predicate, sizeof(predicate));
     check_equal(values()->predicate_at(view.context, 0u, &predicate, &error), ORM_STATUS_INVALID_ARGUMENT);
     payload_zero(&predicate, sizeof(predicate));
   }
@@ -445,7 +445,7 @@ spec("driver read-only native plan views") {
     init(ORM_QUERY_RAW); REQUIRE_OK(orm_plan_add_bind(&plan, orm_bool(1), &limits, &error));
     orm_owned_value *owned = vec_at(&plan.raw_parameters, 0u);
     owned->kind = -1; borrow();
-    orm_driver_value_v1 value; poison(&value, sizeof(value));
+    orm_driver_value value; poison(&value, sizeof(value));
     check_equal(values()->raw_parameter_at(view.context, 0u, &value, &error), ORM_STATUS_INVALID_ARGUMENT);
     payload_zero(&value, sizeof(value));
     memset(&view, 0, sizeof(view)); owned->kind = ORM_VALUE_BOOLEAN; owned->data.boolean_value = 2u;
@@ -455,11 +455,11 @@ spec("driver read-only native plan views") {
   }
   it("clears old error diagnostics on successful repeat reads") {
     init(ORM_QUERY_RAW); REQUIRE_OK(orm_plan_add_bind(&plan, orm_i64(-1), &limits, &error)); borrow();
-    orm_driver_value_v1 value; INIT_DTO(value);
+    orm_driver_value value; INIT_DTO(value);
     check_equal(values()->raw_parameter_at(view.context, UINT64_MAX, &value, &error), ORM_STATUS_OUT_OF_RANGE);
     REQUIRE_OK(values()->raw_parameter_at(view.context, 0u, &value, &error));
     check_equal(error.status, ORM_STATUS_OK); check_equal(error.message[0], '\0');
-    const orm_driver_value_v1 snapshot = value;
+    const orm_driver_value snapshot = value;
     REQUIRE_OK(values()->raw_parameter_at(view.context, 0u, &value, NULL));
     check_equal(memcmp(&snapshot, &value, sizeof(value)), 0);
   }

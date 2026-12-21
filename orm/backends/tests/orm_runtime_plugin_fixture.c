@@ -66,13 +66,13 @@ static const cserde_reader_ops fixture_reader_ops = {
     fixture_reader_next};
 
 static orm_status_t ORM_DRIVER_CALL fixture_cursor_next(
-    void *context, cserde_reader *reader, orm_driver_step_v1 *step,
+    void *context, cserde_reader *reader, orm_driver_step *step,
     orm_error_t *error) {
   if (reader != NULL) memset(reader, 0, sizeof(*reader));
   if (step != NULL) {
     memset(step, 0, sizeof(*step));
     step->header =
-        (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_step_v1);
+        (orm_driver_header)FIXTURE_HEADER(orm_driver_step);
     step->kind = ORM_DRIVER_STEP_ERROR;
   }
   fixture_cursor_context *cursor = context;
@@ -111,14 +111,14 @@ static void ORM_DRIVER_CALL fixture_cursor_destroy(void *context) {
   memset(cursor, 0, sizeof(*cursor));
 }
 
-static const orm_driver_cursor_ops_v1 fixture_cursor_ops = {
-    FIXTURE_HEADER(orm_driver_cursor_ops_v1),
+static const orm_driver_cursor_ops fixture_cursor_ops = {
+    FIXTURE_HEADER(orm_driver_cursor_ops),
     fixture_cursor_next, fixture_cursor_cancel, fixture_cursor_destroy,
     NULL, NULL};
 
 static orm_status_t ORM_DRIVER_CALL fixture_open_cursor(
-    void *context, const orm_driver_plan_view_v1 *plan,
-    const orm_driver_limits_v1 *limits, orm_driver_cursor_v1 *out,
+    void *context, const orm_driver_plan_view *plan,
+    const orm_driver_limits *limits, orm_driver_cursor *out,
     orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
   fixture_connection_context *connection = context;
@@ -139,7 +139,7 @@ static orm_status_t ORM_DRIVER_CALL fixture_open_cursor(
   orm_driver_plan_meta meta;
   memset(&meta, 0, sizeof(meta));
   meta.header =
-      (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_plan_meta);
+      (orm_driver_header)FIXTURE_HEADER(orm_driver_plan_meta);
   orm_status_t status =
       metadata.describe(plan->context, &meta, error);
   if (status != ORM_STATUS_OK) return status;
@@ -169,16 +169,16 @@ static orm_status_t ORM_DRIVER_CALL fixture_open_cursor(
   ++connection->active_cursors;
 
   out->header =
-      (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_cursor_v1);
+      (orm_driver_header)FIXTURE_HEADER(orm_driver_cursor);
   out->context = cursor;
-  out->ops = (orm_driver_table_v1)FIXTURE_TABLE(&fixture_cursor_ops);
+  out->ops = (orm_driver_table)FIXTURE_TABLE(&fixture_cursor_ops);
   fixture_error(error, ORM_STATUS_OK);
   return ORM_STATUS_OK;
 }
 
 static orm_status_t ORM_DRIVER_CALL fixture_execute_command(
-    void *context, const orm_driver_plan_view_v1 *plan,
-    const orm_driver_limits_v1 *limits, uint64_t *affected_rows,
+    void *context, const orm_driver_plan_view *plan,
+    const orm_driver_limits *limits, uint64_t *affected_rows,
     orm_error_t *error) {
   if (affected_rows != NULL) *affected_rows = 0u;
   fixture_connection_context *connection = context;
@@ -198,7 +198,7 @@ static orm_status_t ORM_DRIVER_CALL fixture_execute_command(
   orm_driver_plan_meta meta;
   memset(&meta, 0, sizeof(meta));
   meta.header =
-      (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_plan_meta);
+      (orm_driver_header)FIXTURE_HEADER(orm_driver_plan_meta);
   const orm_status_t status =
       metadata.describe(plan->context, &meta, error);
   if (status != ORM_STATUS_OK) return status;
@@ -221,8 +221,8 @@ static void ORM_DRIVER_CALL fixture_transaction_destroy(void *context) {
 }
 
 static orm_status_t ORM_DRIVER_CALL fixture_transaction_open_cursor(
-    void *context, const orm_driver_plan_view_v1 *plan,
-    const orm_driver_limits_v1 *limits, orm_driver_cursor_v1 *out,
+    void *context, const orm_driver_plan_view *plan,
+    const orm_driver_limits *limits, orm_driver_cursor *out,
     orm_error_t *error) {
   fixture_transaction_context *transaction = context;
   if (transaction == NULL || !transaction->live)
@@ -231,8 +231,8 @@ static orm_status_t ORM_DRIVER_CALL fixture_transaction_open_cursor(
 }
 
 static orm_status_t ORM_DRIVER_CALL fixture_transaction_execute_command(
-    void *context, const orm_driver_plan_view_v1 *plan,
-    const orm_driver_limits_v1 *limits, uint64_t *affected_rows,
+    void *context, const orm_driver_plan_view *plan,
+    const orm_driver_limits *limits, uint64_t *affected_rows,
     orm_error_t *error) {
   fixture_transaction_context *transaction = context;
   if (transaction == NULL || !transaction->live)
@@ -267,8 +267,8 @@ static orm_status_t ORM_DRIVER_CALL fixture_transaction_rollback(
   return ORM_STATUS_OK;
 }
 
-static const orm_driver_transaction_ops_v1 fixture_transaction_ops = {
-    FIXTURE_HEADER(orm_driver_transaction_ops_v1),
+static const orm_driver_transaction_ops fixture_transaction_ops = {
+    FIXTURE_HEADER(orm_driver_transaction_ops),
     fixture_transaction_destroy,
     fixture_transaction_open_cursor,
     fixture_transaction_execute_command,
@@ -278,7 +278,7 @@ static const orm_driver_transaction_ops_v1 fixture_transaction_ops = {
 
 static orm_status_t ORM_DRIVER_CALL fixture_begin_transaction(
     void *context, orm_isolation_t isolation,
-    orm_driver_transaction_v1 *out, orm_error_t *error) {
+    orm_driver_transaction *out, orm_error_t *error) {
   (void)isolation;
   if (out != NULL) memset(out, 0, sizeof(*out));
   fixture_connection_context *connection = context;
@@ -294,9 +294,9 @@ static orm_status_t ORM_DRIVER_CALL fixture_begin_transaction(
       fixture_transactions[i].live = 1;
       ++connection->active_transactions;
       out->header =
-          (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_transaction_v1);
+          (orm_driver_header)FIXTURE_HEADER(orm_driver_transaction);
       out->context = &fixture_transactions[i];
-      out->ops = (orm_driver_table_v1)FIXTURE_TABLE(&fixture_transaction_ops);
+      out->ops = (orm_driver_table)FIXTURE_TABLE(&fixture_transaction_ops);
       fixture_error(error, ORM_STATUS_OK);
       return ORM_STATUS_OK;
     }
@@ -315,14 +315,14 @@ static void ORM_DRIVER_CALL fixture_destroy_connection(void *context) {
   memset(connection, 0, sizeof(*connection));
 }
 
-static const orm_driver_connection_ops_v2 fixture_connection_ops = {
-    FIXTURE_HEADER(orm_driver_connection_ops_v2),
+static const orm_driver_connection_ops fixture_connection_ops = {
+    FIXTURE_HEADER(orm_driver_connection_ops),
     fixture_destroy_connection, fixture_open_cursor,
     fixture_execute_command, fixture_begin_transaction};
 
 static orm_status_t ORM_DRIVER_CALL fixture_create_connection(
     void *context, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits, orm_driver_connection_v1 *out,
+    const orm_driver_limits *limits, orm_driver_connection *out,
     orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
   orm_status_t status = ORM_STATUS_INVALID_ARGUMENT;
@@ -342,9 +342,9 @@ static orm_status_t ORM_DRIVER_CALL fixture_create_connection(
         fixture_connections[i].live = 1;
         ++module->live_connections;
         out->header =
-            (orm_driver_header_v1)FIXTURE_HEADER(orm_driver_connection_v1);
+            (orm_driver_header)FIXTURE_HEADER(orm_driver_connection);
         out->context = &fixture_connections[i];
-        out->ops = (orm_driver_table_v1)FIXTURE_TABLE(&fixture_connection_ops);
+        out->ops = (orm_driver_table)FIXTURE_TABLE(&fixture_connection_ops);
         status = ORM_STATUS_OK;
         break;
       }
@@ -361,10 +361,10 @@ static orm_status_t ORM_DRIVER_CALL fixture_create_connection(
   (ORM_DRIVER_CAP_SELECT | ORM_DRIVER_CAP_INSERT | \
    ORM_DRIVER_CAP_TRANSACTION | ORM_DRIVER_CAP_INCREMENTAL_ROWS)
 
-static const orm_driver_storage_capabilities_v1 fixture_storage_capabilities =
+static const orm_driver_storage_capabilities fixture_storage_capabilities =
     ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT;
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 fixture_driver_storage_capabilities(void *self) {
   return self == &fixture_module ? &fixture_storage_capabilities : NULL;
 }

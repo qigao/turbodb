@@ -101,7 +101,7 @@ orm_runtime_driver_info(orm_runtime_t *runtime, vstr id,
 ORM_C_API orm_status_t ORM_C_CALL
 orm_runtime_driver_storage_info(
     orm_runtime_t *runtime, vstr id,
-    orm_driver_storage_capabilities_v1 *out_storage, orm_error_t *error);
+    orm_driver_storage_capabilities *out_storage, orm_error_t *error);
 
 /* Acquires one typed secondary interface from an already-loaded Driver Plugin.
  * This never loads, scans, aliases, or falls back to another module. Success

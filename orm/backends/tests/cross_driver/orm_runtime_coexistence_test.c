@@ -48,8 +48,8 @@ static void expect_create_gate(void *owner, orm_status_t result) {
 /* Keep real plugin admission, leases, cursors and cleanup; inject only the
  * driver factory outcome through the host's private binding for this test. */
 static orm_status_t ORM_DRIVER_CALL create_connection(
-    void *self, const orm_config_t *config, const orm_driver_limits_v1 *limits,
-    orm_driver_connection_v1 *out, orm_error_t *out_error) {
+    void *self, const orm_config_t *config, const orm_driver_limits *limits,
+    orm_driver_connection *out, orm_error_t *out_error) {
   const orm_status_t status = create_gate(self);
   if (status != ORM_STATUS_OK) {
     orm_error_init(out_error);

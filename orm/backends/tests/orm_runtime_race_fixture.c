@@ -131,13 +131,13 @@ static void ORM_DRIVER_CALL race_destroy_connection(void *context) {
   memset(connection, 0, sizeof(*connection));
 }
 
-static const orm_driver_connection_ops_v2 connection_ops = {
-    RACE_HEADER(orm_driver_connection_ops_v2),
+static const orm_driver_connection_ops connection_ops = {
+    RACE_HEADER(orm_driver_connection_ops),
     race_destroy_connection, NULL, NULL, NULL};
 
 static orm_status_t ORM_DRIVER_CALL race_create_connection(
     void *self, const orm_config_t *config,
-    const orm_driver_limits_v1 *limits, orm_driver_connection_v1 *out,
+    const orm_driver_limits *limits, orm_driver_connection *out,
     orm_error_t *error) {
   if (out != NULL) memset(out, 0, sizeof(*out));
   race_module *module = (race_module *)self;
@@ -166,9 +166,9 @@ static orm_status_t ORM_DRIVER_CALL race_create_connection(
       connection_contexts[i].live = 1u;
       ++module->live_connections;
       out->header =
-          (orm_driver_header_v1)RACE_HEADER(orm_driver_connection_v1);
+          (orm_driver_header)RACE_HEADER(orm_driver_connection);
       out->context = &connection_contexts[i];
-      out->ops = (orm_driver_table_v1)RACE_TABLE(&connection_ops);
+      out->ops = (orm_driver_table)RACE_TABLE(&connection_ops);
       race_error(error, ORM_STATUS_OK);
       return ORM_STATUS_OK;
     }
@@ -178,10 +178,10 @@ static orm_status_t ORM_DRIVER_CALL race_create_connection(
   return ORM_STATUS_LIMIT_EXCEEDED;
 }
 
-static const orm_driver_storage_capabilities_v1 race_storage_capabilities =
+static const orm_driver_storage_capabilities race_storage_capabilities =
     ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT;
 
-static const orm_driver_storage_capabilities_v1 *ORM_DRIVER_CALL
+static const orm_driver_storage_capabilities *ORM_DRIVER_CALL
 race_driver_storage_capabilities(void *self) {
   return self == &module_context ? &race_storage_capabilities : NULL;
 }
