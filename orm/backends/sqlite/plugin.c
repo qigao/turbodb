@@ -19,7 +19,7 @@ extern TurboDb_SqliteMaintenance orm_sqlite_maintenance;
 
 static const orm_driver_storage_capabilities sqlite_storage_capabilities = {
     .header = {(uint32_t)sizeof(orm_driver_storage_capabilities),
-               ORM_DRIVER_STORAGE_ABI_VERSION},
+               TURBODB_ABI_VERSION},
     .capabilities = (ORM_DRIVER_STORAGE_CAP_ATOMIC_STATE_METADATA |
                      ORM_DRIVER_STORAGE_CAP_FILE_BACKED_CHECKPOINT |
                      ORM_DRIVER_STORAGE_CAP_STAGED_RESTORE),
@@ -67,7 +67,7 @@ static const cmeta_plugin_export sqlite_exports[] = {
     {
         .struct_size = CMETA_PLUGIN_EXPORT_SIZE,
         .kind = CMETA_PLUGIN_EXPORT_INTERFACE,
-        .contract_version = ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+        .contract_version = TURBODB_ABI_VERSION,
         .capabilities = ORM_SQLITE_DRIVER_CAPABILITIES,
         .export_id = ORM_DRIVER_PLUGIN_EXPORT_ID,
         .contract_id = ORM_DRIVER_INTERFACE_CONTRACT_ID,
@@ -76,7 +76,7 @@ static const cmeta_plugin_export sqlite_exports[] = {
     {
         .struct_size = CMETA_PLUGIN_EXPORT_SIZE,
         .kind = CMETA_PLUGIN_EXPORT_INTERFACE,
-        .contract_version = ORM_SQLITE_MAINTENANCE_CONTRACT_VERSION,
+        .contract_version = TURBODB_ABI_VERSION,
         .capabilities = 0u,
         .export_id = ORM_SQLITE_MAINTENANCE_EXPORT_ID,
         .contract_id = ORM_SQLITE_MAINTENANCE_CONTRACT_ID,

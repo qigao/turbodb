@@ -27,7 +27,7 @@ CMETA_INLINE cmeta_plugin_export orm_driver_plugin_export(
 #endif
   entry.struct_size = CMETA_PLUGIN_EXPORT_SIZE;
   entry.kind = CMETA_PLUGIN_EXPORT_INTERFACE;
-  entry.contract_version = ORM_DRIVER_INTERFACE_CONTRACT_VERSION;
+  entry.contract_version = TURBODB_ABI_VERSION;
   entry.capabilities = capabilities;
   entry.export_id = ORM_DRIVER_PLUGIN_EXPORT_ID;
   entry.contract_id = ORM_DRIVER_INTERFACE_CONTRACT_ID;

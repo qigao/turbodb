@@ -7,7 +7,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define H(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define H(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 #define TABLE(p) {(p), (uint32_t)sizeof(*(p)), 0u}
 
 typedef struct adapter_plan {
@@ -186,7 +186,7 @@ static orm_status_t fake_cursor_columns(void *context, uint64_t *out) {
 }
 
 static const orm_row_cursor_ops fake_cursor_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION,
     "fake", fake_cursor_next, fake_cursor_cancel, fake_cursor_destroy,
     fake_cursor_shape, fake_cursor_columns};
 
@@ -288,7 +288,7 @@ static orm_status_t fake_savepoint(
 
 static const orm_transaction_backend_ops fake_transaction_ops = {
     sizeof(orm_transaction_backend_ops),
-    ORM_TRANSACTION_BACKEND_OPS_ABI_VERSION,
+    TURBODB_ABI_VERSION,
     fake_transaction_destroy,
     fake_transaction_open,
     fake_transaction_execute,
@@ -323,7 +323,7 @@ static void fake_backend_destroy(void *context) {
 }
 
 static const orm_backend_ops fake_backend_ops = {
-    sizeof(orm_backend_ops), ORM_BACKEND_OPS_ABI_VERSION,
+    sizeof(orm_backend_ops), TURBODB_ABI_VERSION,
     fake_backend_destroy, fake_open_cursor,
     fake_execute_command, fake_begin_transaction, NULL};
 
@@ -358,7 +358,7 @@ static orm_driver_connection connection(void) {
 
 spec("Driver backend DTO bridge") {
   it("rejects a previous Driver ABI on either the connection or its operation table") {
-    enum { PREVIOUS_DRIVER_ABI = ORM_DRIVER_ABI_VERSION - 1u };
+    enum { PREVIOUS_DRIVER_ABI = 3u };
     orm_driver_connection c = connection();
     const orm_driver_connection_ops *original = c.ops.data;
     orm_driver_connection_ops ops = *original;
@@ -367,7 +367,7 @@ spec("Driver backend DTO bridge") {
     c.header.abi_version = PREVIOUS_DRIVER_ABI;
     check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_ABI_MISMATCH);
-    c.header.abi_version = ORM_DRIVER_ABI_VERSION;
+    c.header.abi_version = TURBODB_ABI_VERSION;
     ops.header.abi_version = PREVIOUS_DRIVER_ABI;
     check_equal(orm_driver_validate_connection(&c, sizeof(c), ORM_DRIVER_CAP_SELECT, &error),
                 ORM_STATUS_ABI_MISMATCH);

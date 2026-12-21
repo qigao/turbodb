@@ -43,10 +43,12 @@ static unsigned bad_contract_state;
 static TurboDb_Driver bad_contract_driver = {
     &bad_contract_state, &bad_contract_vtable};
 
+enum { RETIRED_DRIVER_CONTRACT = 5u };
+
 static const cmeta_plugin_export bad_contract_exports[] = {{
     .struct_size = CMETA_PLUGIN_EXPORT_SIZE,
     .kind = CMETA_PLUGIN_EXPORT_INTERFACE,
-    .contract_version = ORM_DRIVER_INTERFACE_CONTRACT_VERSION - 1u,
+    .contract_version = RETIRED_DRIVER_CONTRACT,
     .capabilities = 0u,
     .export_id = ORM_DRIVER_PLUGIN_EXPORT_ID,
     .contract_id = ORM_DRIVER_INTERFACE_CONTRACT_ID,

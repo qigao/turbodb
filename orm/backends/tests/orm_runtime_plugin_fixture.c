@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define FIXTURE_HEADER(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define FIXTURE_HEADER(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 #define FIXTURE_TABLE(p) {(p), (uint32_t)sizeof(*(p)), 0u}
 
 #ifndef ORM_FIXTURE_DRIVER_ID
@@ -387,7 +387,7 @@ static TurboDb_Driver fixture_driver = {
 static const cmeta_plugin_export fixture_exports[] = {{
     .struct_size = CMETA_PLUGIN_EXPORT_SIZE,
     .kind = CMETA_PLUGIN_EXPORT_INTERFACE,
-    .contract_version = ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+    .contract_version = TURBODB_ABI_VERSION,
     .capabilities = FIXTURE_CAPABILITIES,
     .export_id = ORM_DRIVER_PLUGIN_EXPORT_ID,
     .contract_id = ORM_DRIVER_INTERFACE_CONTRACT_ID,

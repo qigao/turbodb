@@ -919,7 +919,7 @@ public:
   void load_driver(const Id &id, const Path &absolute_path) {
     orm_driver_load_config_t load{};
     load.struct_size = sizeof(load);
-    load.abi_version = ORM_RUNTIME_ABI_VERSION;
+    load.abi_version = TURBODB_ABI_VERSION;
     load.expected_driver_id = detail::view(id);
     load.module_path = detail::view(absolute_path);
     orm_error_t error;

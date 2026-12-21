@@ -26,7 +26,7 @@ static uint64_t ORM_DRIVER_CALL bad_storage_execution_models(void *self) {
 /* Deliberately invalid: ambiguous commit requires ordered replay + reconcile. */
 static const orm_driver_storage_capabilities bad_storage_capabilities = {
     .header = {(uint32_t)sizeof(orm_driver_storage_capabilities),
-               ORM_DRIVER_STORAGE_ABI_VERSION},
+               TURBODB_ABI_VERSION},
     .capabilities = ORM_DRIVER_STORAGE_CAP_AMBIGUOUS_COMMIT,
     .max_batch_operations = 0u,
     .max_batch_bytes = 0u,
@@ -53,7 +53,7 @@ static TurboDb_Driver bad_storage_driver = {
 static const cmeta_plugin_export bad_storage_exports[] = {{
     .struct_size = CMETA_PLUGIN_EXPORT_SIZE,
     .kind = CMETA_PLUGIN_EXPORT_INTERFACE,
-    .contract_version = ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+    .contract_version = TURBODB_ABI_VERSION,
     .capabilities = 0u,
     .export_id = ORM_DRIVER_PLUGIN_EXPORT_ID,
     .contract_id = ORM_DRIVER_INTERFACE_CONTRACT_ID,

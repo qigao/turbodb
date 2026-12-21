@@ -176,12 +176,11 @@ SQLite 标准接口没有相同的非阻塞查询能力，因此选择隔离的 
 可能等待线程启动/退出。没有新增公共 ABI 字段或第三方依赖，仍使用现有资源限制。
 回滚 SQLite 功能可在调用处恢复同步 `open()`；存在活跃后台任务时必须先销毁对应订阅。
 
-宿主只接受 Driver ABI 3 与 `TurboDb.Driver` 契约版本 5，旧插件加载失败，
-不提供双 ABI 适配。连接操作表使用 `orm_driver_connection_ops`，必须包含完整的
+应用、运行时、驱动和 `TurboDb.Driver` 契约统一使用 `TURBODB_ABI_VERSION`。
+宿主检查版本、结构大小与 CMeta 接口形状。连接操作表 `orm_driver_connection_ops` 必须包含完整的
 `open_async_cursor` 字段；不支持异步的驱动可将回调设为 NULL。
 多列排序使用 `order_count` 和 `order_at`，去重使用 `ORM_DRIVER_PLAN_DISTINCT`。
-驱动类型名已移除版本后缀。操作表和计划的头部必须声明
-`ORM_DRIVER_ABI_VERSION`，插件导出使用 `ORM_DRIVER_INTERFACE_CONTRACT_VERSION`。
+驱动类型名已移除版本后缀。操作表、计划和插件导出均使用[统一的 ORM ABI](readme.md#unified-orm-abi)。
 驱动源码的迁移步骤见[驱动类型命名](readme.md#driver-type-names-after-0117)。
 ORM 核心仍不链接数据库库，C++ 层不复制查询执行逻辑，也不新增外部依赖。
 

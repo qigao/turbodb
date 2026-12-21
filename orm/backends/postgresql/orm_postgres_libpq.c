@@ -176,13 +176,13 @@ static const char *orm_postgres_libpq_result_sqlstate(const void *result) {
 }
 
 static const orm_postgres_command_ops orm_postgres_libpq_command_ops = {
-    sizeof(orm_postgres_command_ops), ORM_POSTGRES_COMMAND_OPS_ABI_VERSION,
+    sizeof(orm_postgres_command_ops), TURBODB_ABI_VERSION,
     orm_postgres_libpq_send, orm_postgres_libpq_enable_single_row,
     orm_postgres_libpq_next_result, orm_postgres_libpq_release_result,
     orm_postgres_libpq_connection_error, orm_postgres_libpq_connection_ok};
 
 static const orm_postgres_command_ops orm_postgres_libpq_bridge_command_ops = {
-    sizeof(orm_postgres_command_ops), ORM_POSTGRES_COMMAND_OPS_ABI_VERSION,
+    sizeof(orm_postgres_command_ops), TURBODB_ABI_VERSION,
     orm_postgres_libpq_bridge_send,
     orm_postgres_libpq_bridge_enable_single_row,
     orm_postgres_libpq_bridge_next_result,
@@ -191,7 +191,7 @@ static const orm_postgres_command_ops orm_postgres_libpq_bridge_command_ops = {
     orm_postgres_libpq_bridge_connection_ok};
 
 static const orm_postgres_result_ops orm_postgres_libpq_result_ops = {
-    sizeof(orm_postgres_result_ops), ORM_POSTGRES_RESULT_OPS_ABI_VERSION,
+    sizeof(orm_postgres_result_ops), TURBODB_ABI_VERSION,
     orm_postgres_libpq_status, orm_postgres_libpq_rows,
     orm_postgres_libpq_columns, orm_postgres_libpq_column_name,
     orm_postgres_libpq_column_type, orm_postgres_libpq_is_null,

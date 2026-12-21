@@ -8,8 +8,6 @@
 
 #define ORM_SQLITE_MAINTENANCE_EXPORT_ID "sqlite.maintenance"
 #define ORM_SQLITE_MAINTENANCE_CONTRACT_ID "TurboDb.SqliteMaintenance"
-#define ORM_SQLITE_MAINTENANCE_CONTRACT_VERSION UINT32_C(1)
-#define ORM_SQLITE_FILE_COPY_ABI_VERSION UINT32_C(1)
 #define ORM_SQLITE_DEFAULT_BUSY_TIMEOUT_MS UINT32_C(5000)
 #define ORM_SQLITE_DEFAULT_PAGES_PER_STEP UINT32_C(64)
 #define ORM_SQLITE_MAX_PAGES_PER_STEP UINT32_C(1024)
@@ -54,7 +52,7 @@ static inline void orm_sqlite_file_copy_config_init(
   if (config == NULL) return;
   memset(config, 0, sizeof(*config));
   config->struct_size = (uint32_t)sizeof(*config);
-  config->abi_version = ORM_SQLITE_FILE_COPY_ABI_VERSION;
+  config->abi_version = TURBODB_ABI_VERSION;
   config->busy_timeout_ms = ORM_SQLITE_DEFAULT_BUSY_TIMEOUT_MS;
   config->pages_per_step = ORM_SQLITE_DEFAULT_PAGES_PER_STEP;
   config->max_busy_retries = ORM_SQLITE_DEFAULT_MAX_BUSY_RETRIES;
@@ -65,7 +63,7 @@ static inline void orm_sqlite_file_copy_result_init(
   if (result == NULL) return;
   memset(result, 0, sizeof(*result));
   result->struct_size = (uint32_t)sizeof(*result);
-  result->abi_version = ORM_SQLITE_FILE_COPY_ABI_VERSION;
+  result->abi_version = TURBODB_ABI_VERSION;
   result->publication_state = ORM_SQLITE_PUBLICATION_NOT_PUBLISHED;
 }
 
@@ -152,7 +150,7 @@ static inline orm_status_t orm_runtime_sqlite_checkpoint_create(
   orm_status_t status = orm_runtime_driver_acquire_extension(
       runtime, driver_id, orm_view(ORM_SQLITE_MAINTENANCE_EXPORT_ID),
       orm_view(ORM_SQLITE_MAINTENANCE_CONTRACT_ID),
-      ORM_SQLITE_MAINTENANCE_CONTRACT_VERSION,
+      TURBODB_ABI_VERSION,
       TurboDb_SqliteMaintenance_interface(), &extension, &binding, error);
   if (status != ORM_STATUS_OK) return status;
   TurboDb_SqliteMaintenance *maintenance =
@@ -183,7 +181,7 @@ static inline orm_status_t orm_runtime_sqlite_restore_publish(
   orm_status_t status = orm_runtime_driver_acquire_extension(
       runtime, driver_id, orm_view(ORM_SQLITE_MAINTENANCE_EXPORT_ID),
       orm_view(ORM_SQLITE_MAINTENANCE_CONTRACT_ID),
-      ORM_SQLITE_MAINTENANCE_CONTRACT_VERSION,
+      TURBODB_ABI_VERSION,
       TurboDb_SqliteMaintenance_interface(), &extension, &binding, error);
   if (status != ORM_STATUS_OK) return status;
   TurboDb_SqliteMaintenance *maintenance =

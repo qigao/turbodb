@@ -124,7 +124,7 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
 
   if (runtime == NULL || config == NULL ||
       config->struct_size < sizeof(*config) ||
-      config->abi_version != ORM_RUNTIME_ABI_VERSION ||
+      config->abi_version != TURBODB_ABI_VERSION ||
       config->flags != 0u || config->reserved != 0u ||
       !runtime_id_valid(config->expected_driver_id))
     return runtime_result(error, ORM_STATUS_INVALID_ARGUMENT,
@@ -196,7 +196,7 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
   if (entry->kind == CMETA_PLUGIN_EXPORT_INTERFACE &&
       entry->contract_id != NULL &&
       strcmp(entry->contract_id, ORM_DRIVER_INTERFACE_CONTRACT_ID) == 0 &&
-      entry->contract_version != ORM_DRIVER_INTERFACE_CONTRACT_VERSION) {
+      entry->contract_version != TURBODB_ABI_VERSION) {
     status = runtime_result(error, ORM_STATUS_ABI_MISMATCH,
                             "TurboDb.Driver contract version mismatch");
     goto fail_admission;
@@ -204,7 +204,7 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
   if (entry->kind == CMETA_PLUGIN_EXPORT_INTERFACE &&
       entry->contract_id != NULL &&
       strcmp(entry->contract_id, ORM_DRIVER_INTERFACE_CONTRACT_ID) == 0 &&
-      entry->contract_version == ORM_DRIVER_INTERFACE_CONTRACT_VERSION &&
+      entry->contract_version == TURBODB_ABI_VERSION &&
       (entry->value.interface.desc == NULL ||
        !cmeta_interface_desc_valid(entry->value.interface.desc) ||
        !cmeta_interface_desc_equal(entry->value.interface.desc,
@@ -216,7 +216,7 @@ orm_runtime_load_driver(orm_runtime_t *runtime,
 
   plugin_status = cmeta_plugin_export_require_interface(
       entry, ORM_DRIVER_INTERFACE_CONTRACT_ID,
-      ORM_DRIVER_INTERFACE_CONTRACT_VERSION, 0u,
+      TURBODB_ABI_VERSION, 0u,
       TurboDb_Driver_interface());
   if (plugin_status != CMETA_PLUGIN_OK) {
     status = runtime_plugin_status(
@@ -508,7 +508,7 @@ orm_runtime_driver_info(orm_runtime_t *runtime, orm_string_view_t id,
   }
 
   out_info->struct_size = (uint32_t)sizeof(*out_info);
-  out_info->abi_version = ORM_RUNTIME_ABI_VERSION;
+  out_info->abi_version = TURBODB_ABI_VERSION;
   out_info->canonical_id_size = driver->canonical.size;
   memcpy(out_info->canonical_id, driver->canonical.text,
          driver->canonical.size);

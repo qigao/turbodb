@@ -51,7 +51,7 @@ int orm_row_cursor_valid(const orm_row_cursor *cursor) {
          ((cursor->begin_execution == NULL) == (cursor->end_execution == NULL)) &&
 #endif
          cursor->ops->struct_size >= sizeof(orm_row_cursor_ops) &&
-         cursor->ops->abi_version == ORM_ROW_CURSOR_OPS_ABI_VERSION &&
+         cursor->ops->abi_version == TURBODB_ABI_VERSION &&
          cursor->ops->name != NULL && cursor->ops->next != NULL &&
          cursor->ops->cancel != NULL && cursor->ops->destroy != NULL;
 }
@@ -79,7 +79,7 @@ void orm_row_cursor_dispose(orm_row_cursor *cursor) {
     return;
   if (cursor->ops != NULL && cursor->context != NULL &&
       cursor->ops->struct_size >= sizeof(orm_row_cursor_ops) &&
-      cursor->ops->abi_version == ORM_ROW_CURSOR_OPS_ABI_VERSION &&
+      cursor->ops->abi_version == TURBODB_ABI_VERSION &&
       cursor->ops->destroy != NULL) {
 #if defined(ORM_NATIVE_OWNER_CANDIDATE)
     /* Also cover failed Publisher construction/direct cursor disposal. This
@@ -119,7 +119,7 @@ void orm_row_cursor_dispose(orm_row_cursor *cursor) {
 static int orm_row_publisher_config_valid(
     const orm_row_publisher_config *config) {
   return config != NULL && config->struct_size >= sizeof(*config) &&
-         config->abi_version == ORM_ROW_PUBLISHER_CONFIG_ABI_VERSION &&
+         config->abi_version == TURBODB_ABI_VERSION &&
          config->row_shape != NULL &&
          cmeta_data_desc_valid(config->row_shape) &&
          config->row_shape->storage_type != NULL && config->max_depth != 0u;
@@ -572,7 +572,7 @@ static int orm_object_row_factory_valid(
     const orm_object_row_factory_t *factory) {
   return factory != NULL &&
          factory->struct_size >= sizeof(*factory) &&
-         factory->abi_version == ORM_C_ABI_VERSION &&
+         factory->abi_version == TURBODB_ABI_VERSION &&
          factory->output_type != NULL &&
          cmeta_type_desc_valid(factory->output_type) &&
          factory->output_type->size != 0u &&

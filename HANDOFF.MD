@@ -323,8 +323,8 @@ MySQL 整数 SUM 在二进制行中可以是 NEWDECIMAL 字节。普通 DECIMAL
 并将头部大小设为完整结构体大小。混合命令中的普通赋值也需要完整大小。
 只传前缀会丢失加减方向，宿主会拒绝该请求。
 
-使用同一轮头文件构建并部署核心和驱动，保留 Driver ABI 3 和
-`TurboDb.Driver` 契约 5。Windows x64 `tests-mingw` 的
+使用同一轮头文件构建并部署核心和驱动，统一使用 `TURBODB_ABI_VERSION`。
+Windows x64 `tests-mingw` 的
 `orm_driver_plan_view` 验证短输出被拒绝，`orm_driver_backend_bridge`
 验证缺失或错误的操作、重复列和无效数值均不会生成可执行计划。
 
@@ -334,8 +334,9 @@ MySQL 整数 SUM 在二进制行中可以是 NEWDECIMAL 字节。普通 DECIMAL
 `TurboDb.Driver contract version mismatch`，先核对实际加载的插件路径。
 多列排序用 `order_count` 和 `order_at` 取代单个 `ordering` 回调，
 查询计划布局已变。即使应用只做单列查询，也要用同一批头文件重新构建、
-部署核心和所有驱动。当前组合为 Driver ABI 3、`TurboDb.Driver` 契约 5，
-应用 C ABI 仍为 4。仅修改插件声明的版本会让宿主按错误布局读取计划。
+部署核心和所有驱动。首次发布的 0.1.18 使用应用 ABI 4、驱动 ABI 3 和
+契约 5。重发后统一使用 `TURBODB_ABI_VERSION`，同名旧包必须按新清单
+重新校验。仅修改插件声明的版本会让宿主按错误布局读取计划。
 `tests-mingw` 下的 `orm_runtime_registry` 已验证旧契约被拒绝且驱动未注册，
 `orm_driver_backend_adapter` 已验证旧连接和操作表 ABI 被拒绝。
 

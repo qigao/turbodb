@@ -2,6 +2,7 @@
 #define ORM_DRIVER_BASE_H
 
 #include <stdint.h>
+#include <turbodb/types.h>
 
 #if defined(_WIN32)
 #define ORM_DRIVER_CALL __cdecl
@@ -9,27 +10,22 @@
 #define ORM_DRIVER_CALL
 #endif
 
-#define ORM_DRIVER_ABI_VERSION UINT32_C(3)
 #define ORM_DRIVER_HEADER_BYTES UINT32_C(8)
 #define ORM_DRIVER_DESCRIPTOR_MAX_BYTES UINT32_C(65536)
 #define ORM_DRIVER_ID_MAX_BYTES UINT32_C(63)
 #define ORM_DRIVER_BUNDLE_ID_BYTES UINT32_C(32)
 
-/*
- * Driver ABI 3 SDK bundle. Rebuild the host and drivers together.
- * SHA-256("TurboDB|DriverABI=3|ORM_C_ABI=4|CFlowABI=4|CSerdeReaderABI=1|CMetaDataABI=1").
- * #35 owns the release manifest/cutover; host and modules must compile against
- * the same SDK bundle rather than inventing fixture-local IDs.
- */
+/* SDK fingerprint for driver info. Refresh on ABI or dependency changes.
+ * SHA-256("TurboDB|ABI=1|CFlowABI=4|CSerdeReaderABI=1|CMetaDataABI=1"). */
 #define ORM_DRIVER_BUNDLE_ID_INIT { \
-  UINT8_C(0xae), UINT8_C(0x20), UINT8_C(0x94), UINT8_C(0x5c), \
-  UINT8_C(0x46), UINT8_C(0x79), UINT8_C(0x2b), UINT8_C(0x97), \
-  UINT8_C(0x4f), UINT8_C(0x7d), UINT8_C(0x4b), UINT8_C(0x61), \
-  UINT8_C(0x48), UINT8_C(0xdc), UINT8_C(0xfc), UINT8_C(0x48), \
-  UINT8_C(0x72), UINT8_C(0xd1), UINT8_C(0x2b), UINT8_C(0xcc), \
-  UINT8_C(0xe0), UINT8_C(0x03), UINT8_C(0x60), UINT8_C(0x39), \
-  UINT8_C(0xa4), UINT8_C(0x9c), UINT8_C(0x2a), UINT8_C(0xc7), \
-  UINT8_C(0x4c), UINT8_C(0x09), UINT8_C(0x40), UINT8_C(0x66) \
+  UINT8_C(0x8e), UINT8_C(0x43), UINT8_C(0xde), UINT8_C(0xb4), \
+  UINT8_C(0x13), UINT8_C(0x54), UINT8_C(0xdc), UINT8_C(0x45), \
+  UINT8_C(0x16), UINT8_C(0x1c), UINT8_C(0xa0), UINT8_C(0x62), \
+  UINT8_C(0xa5), UINT8_C(0xad), UINT8_C(0xc3), UINT8_C(0x59), \
+  UINT8_C(0x21), UINT8_C(0x1c), UINT8_C(0x3b), UINT8_C(0x15), \
+  UINT8_C(0xa0), UINT8_C(0xe6), UINT8_C(0x85), UINT8_C(0xc3), \
+  UINT8_C(0x66), UINT8_C(0x21), UINT8_C(0x35), UINT8_C(0x51), \
+  UINT8_C(0x61), UINT8_C(0x76), UINT8_C(0xbe), UINT8_C(0x27) \
 }
 
 #ifdef __cplusplus

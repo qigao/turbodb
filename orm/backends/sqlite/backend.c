@@ -505,7 +505,7 @@ static void orm_sqlite_transaction_destroy(void *context) {
 
 static const orm_transaction_backend_ops orm_sqlite_transaction_ops = {
     sizeof(orm_transaction_backend_ops),
-    ORM_TRANSACTION_BACKEND_OPS_ABI_VERSION,
+    TURBODB_ABI_VERSION,
     orm_sqlite_transaction_destroy,
     orm_sqlite_transaction_open,
     orm_sqlite_transaction_execute,
@@ -560,7 +560,7 @@ static orm_status_t orm_sqlite_backend_begin(
 }
 
 static const orm_backend_ops orm_sqlite_backend_ops = {
-    sizeof(orm_backend_ops), ORM_BACKEND_OPS_ABI_VERSION,
+    sizeof(orm_backend_ops), TURBODB_ABI_VERSION,
     orm_sqlite_backend_destroy, orm_sqlite_backend_open,
     orm_sqlite_backend_execute, orm_sqlite_backend_begin,
     orm_sqlite_backend_open_async};

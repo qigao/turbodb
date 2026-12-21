@@ -39,7 +39,7 @@ spec("Driver host lifetime bridge uses the native query owner") {
                 ORM_STATUS_OK);
     check_not_null(query);
     check_not_null(lifetime);
-    check_equal(lifetime->header.abi_version, ORM_DRIVER_ABI_VERSION);
+    check_equal(lifetime->header.abi_version, TURBODB_ABI_VERSION);
     check_equal(lifetime->acquire(&query->plan, &lease, &error),
                 ORM_STATUS_OK);
     check_true(lease == query);

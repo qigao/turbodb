@@ -14,9 +14,6 @@ extern "C" {
 
 typedef struct DataBindMessagePlan DataBindMessagePlan;
 
-enum { ORM_ROW_CURSOR_OPS_ABI_VERSION = 3u };
-enum { ORM_ROW_PUBLISHER_CONFIG_ABI_VERSION = 2u };
-
 typedef enum orm_row_cursor_step_kind {
   ORM_ROW_CURSOR_ROW = 0,
   ORM_ROW_CURSOR_ROW_AND_DONE,
@@ -128,7 +125,7 @@ typedef struct orm_row_publisher_config {
 
 #define ORM_ROW_PUBLISHER_CONFIG_INIT(row_shape_, scratch_bytes_, max_depth_, \
                                      max_container_items_, max_buffer_bytes_) \
-  { sizeof(orm_row_publisher_config), ORM_ROW_PUBLISHER_CONFIG_ABI_VERSION,     \
+  { sizeof(orm_row_publisher_config), TURBODB_ABI_VERSION,                      \
     (row_shape_), (scratch_bytes_), (max_depth_), (max_container_items_),       \
     (max_buffer_bytes_), NULL, NULL, NULL, NULL }
 

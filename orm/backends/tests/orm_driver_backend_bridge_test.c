@@ -4,7 +4,7 @@
 
 #include <string.h>
 
-#define H(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define H(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 #define TABLE(p) {(p), (uint32_t)sizeof(*(p)), 0u}
 
 typedef struct bridge_fixture {

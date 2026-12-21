@@ -10,7 +10,7 @@
 #include "../driver/orm_driver_owner_bridge.h"
 #include "../driver/orm_driver_plan_view.h"
 
-#define RUNTIME_HEADER(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define RUNTIME_HEADER(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 
 static orm_status_t runtime_begin_connect(
     orm_runtime_t *runtime, orm_string_view_t id,
@@ -44,7 +44,7 @@ static orm_driver_limits runtime_driver_limits(const orm_limits *limits) {
   orm_driver_limits out;
   memset(&out, 0, sizeof(out));
   out.header.struct_size = (uint32_t)sizeof(out);
-  out.header.abi_version = ORM_DRIVER_ABI_VERSION;
+  out.header.abi_version = TURBODB_ABI_VERSION;
   out.max_parameters = (uint64_t)limits->max_parameters;
   out.max_columns = (uint64_t)limits->max_columns;
   out.max_predicates = (uint64_t)limits->max_predicates;
@@ -131,7 +131,7 @@ static orm_row_cursor_step runtime_cursor_next(
 
   uint32_t declared = 0u;
   const orm_status_t header_status = orm_driver_check_prefix(
-      &step, (uint32_t)sizeof(step), ORM_DRIVER_ABI_VERSION,
+      &step, (uint32_t)sizeof(step), TURBODB_ABI_VERSION,
       (uint32_t)sizeof(step), &declared);
   if (header_status != ORM_STATUS_OK || step.reserved != 0u) {
     runtime_cursor_error(cursor, ORM_STATUS_ABI_MISMATCH,
@@ -228,7 +228,7 @@ static orm_status_t runtime_cursor_column_count(
 }
 
 static const orm_row_cursor_ops runtime_cursor_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION,
     "runtime-driver", runtime_cursor_next, runtime_cursor_cancel,
     runtime_cursor_destroy, runtime_cursor_configure_shape,
     runtime_cursor_column_count};
@@ -448,7 +448,7 @@ static orm_status_t runtime_transaction_release_savepoint(
 }
 
 static const orm_transaction_backend_ops runtime_transaction_ops = {
-    sizeof(orm_transaction_backend_ops), ORM_TRANSACTION_BACKEND_OPS_ABI_VERSION,
+    sizeof(orm_transaction_backend_ops), TURBODB_ABI_VERSION,
     runtime_transaction_destroy, runtime_transaction_open_cursor,
     runtime_transaction_execute_command, runtime_transaction_commit,
     runtime_transaction_rollback, runtime_transaction_savepoint,
@@ -505,7 +505,7 @@ static orm_status_t runtime_backend_begin_transaction(
 }
 
 static const orm_backend_ops runtime_backend_ops = {
-    sizeof(orm_backend_ops), ORM_BACKEND_OPS_ABI_VERSION,
+    sizeof(orm_backend_ops), TURBODB_ABI_VERSION,
     runtime_backend_destroy, runtime_backend_open_cursor,
     runtime_backend_execute_command, runtime_backend_begin_transaction,
     runtime_backend_open_async_cursor};
@@ -592,7 +592,7 @@ orm_runtime_connect(orm_runtime_t *runtime, const orm_config_t *config,
     return runtime_result(error, ORM_STATUS_INVALID_ARGUMENT,
                           "invalid runtime connect request");
   if (config->struct_size != sizeof(*config) ||
-      config->abi_version != ORM_C_ABI_VERSION)
+      config->abi_version != TURBODB_ABI_VERSION)
     return runtime_result(error, ORM_STATUS_ABI_MISMATCH,
                           "ORM configuration ABI does not match this build");
   if (!runtime_id_valid(config->driver))

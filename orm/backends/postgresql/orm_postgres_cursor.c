@@ -100,7 +100,7 @@ static void orm_postgres_set_error(orm_error_t *error, orm_status_t status,
 static int orm_postgres_command_ops_valid(
     const orm_postgres_command_ops *ops) {
   return ops != NULL && ops->struct_size >= sizeof(*ops) &&
-         ops->abi_version == ORM_POSTGRES_COMMAND_OPS_ABI_VERSION &&
+         ops->abi_version == TURBODB_ABI_VERSION &&
          ops->send_query != NULL && ops->enable_single_row != NULL &&
          ops->next_result != NULL && ops->release_result != NULL &&
          ops->connection_error != NULL && ops->connection_ok != NULL;
@@ -108,7 +108,7 @@ static int orm_postgres_command_ops_valid(
 
 static int orm_postgres_result_ops_valid(const orm_postgres_result_ops *ops) {
   return ops != NULL && ops->struct_size >= sizeof(*ops) &&
-         ops->abi_version == ORM_POSTGRES_RESULT_OPS_ABI_VERSION &&
+         ops->abi_version == TURBODB_ABI_VERSION &&
          ops->status != NULL && ops->rows != NULL && ops->columns != NULL &&
          ops->column_name != NULL && ops->column_type != NULL &&
          ops->is_null != NULL && ops->value != NULL && ops->length != NULL &&
@@ -133,7 +133,7 @@ static orm_status_t orm_postgres_sqlstate_status(const char *sqlstate) {
 static int orm_postgres_config_valid(
     const orm_postgres_cursor_config *config) {
   return config != NULL && config->struct_size >= sizeof(*config) &&
-         config->abi_version == ORM_POSTGRES_CURSOR_CONFIG_ABI_VERSION &&
+         config->abi_version == TURBODB_ABI_VERSION &&
          config->max_columns != 0u && config->max_result_rows != 0u &&
          config->max_result_bytes != 0u;
 }
@@ -658,7 +658,7 @@ static orm_status_t orm_postgres_cursor_column_count(void *context,
 }
 
 static const orm_row_cursor_ops orm_postgres_cursor_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION,
     "postgresql-single-row", orm_postgres_cursor_next,
     orm_postgres_cursor_cancel, orm_postgres_cursor_destroy, NULL,
     orm_postgres_cursor_column_count};

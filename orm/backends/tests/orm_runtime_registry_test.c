@@ -40,7 +40,7 @@ static orm_driver_load_config_t load_config_path(const char *id,
   orm_driver_load_config_t config;
   memset(&config, 0, sizeof(config));
   config.struct_size = (uint32_t)sizeof(config);
-  config.abi_version = ORM_RUNTIME_ABI_VERSION;
+  config.abi_version = TURBODB_ABI_VERSION;
   config.module_path = orm_view(path);
   config.expected_driver_id = orm_view(id);
   return config;
@@ -99,6 +99,8 @@ spec("runtime driver registry") {
 
     orm_runtime_config_init(&config);
     orm_error_init(&error);
+    check_equal(config.abi_version, TURBODB_ABI_VERSION);
+    check_equal(config.execution.abi_version, TURBODB_ABI_VERSION);
     check_equal(config.execution.execution_model,
                 ORM_DRIVER_EXEC_CALLER_BLOCKING);
     check_equal(orm_runtime_create(&config, &runtime, &error),
@@ -111,6 +113,10 @@ spec("runtime driver registry") {
     check_equal(orm_runtime_driver_info(runtime, orm_view("fixture"),
                                         &info, &error),
                 ORM_STATUS_OK);
+    check_equal(info.abi_version, TURBODB_ABI_VERSION);
+    const uint8_t expected_bundle[] = ORM_DRIVER_BUNDLE_ID_INIT;
+    check_equal(sizeof(expected_bundle), sizeof(info.bundle_id));
+    check_equal(memcmp(info.bundle_id, expected_bundle, sizeof(info.bundle_id)), 0);
     check_equal(info.canonical_id_size, 7u);
     check_equal(memcmp(info.canonical_id, "fixture", 7u), 0);
     check_equal(info.execution_models, ORM_DRIVER_EXEC_CALLER_BLOCKING);
@@ -120,6 +126,7 @@ spec("runtime driver registry") {
                     runtime, orm_view("fixture"), &storage, &error),
                 ORM_STATUS_OK);
     check_true(orm_driver_storage_capabilities_valid(&storage));
+    check_equal(storage.header.abi_version, TURBODB_ABI_VERSION);
     check_equal(storage.capabilities, UINT64_C(0));
 
     memset(&info, 0, sizeof(info));

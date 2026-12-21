@@ -39,7 +39,7 @@ static void orm_command_set_error(orm_error_t *error, orm_status_t status,
 static int orm_command_driver_valid(const orm_command_driver *driver) {
   return driver != NULL && driver->ops != NULL && driver->context != NULL &&
          driver->ops->struct_size >= sizeof(*driver->ops) &&
-         driver->ops->abi_version == ORM_COMMAND_DRIVER_OPS_ABI_VERSION &&
+         driver->ops->abi_version == TURBODB_ABI_VERSION &&
          driver->ops->execute != NULL && driver->ops->destroy != NULL;
 }
 

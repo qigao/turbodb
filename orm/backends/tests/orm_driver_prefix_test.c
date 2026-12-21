@@ -24,7 +24,7 @@ spec("driver prefix bounds") {
       orm_status_t status;
       check_not_null(p);
       memset(p, 0, n == 0u ? 1u : n);
-      status = orm_driver_check_prefix(p, n, ORM_DRIVER_ABI_VERSION,
+      status = orm_driver_check_prefix(p, n, TURBODB_ABI_VERSION,
                                       ORM_DRIVER_HEADER_BYTES, &out);
       free(p);
       check_equal(status, ORM_STATUS_ABI_MISMATCH);
@@ -34,24 +34,24 @@ spec("driver prefix bounds") {
 
   it("accepts an exact fixed header") {
     const orm_driver_header header = {ORM_DRIVER_HEADER_BYTES,
-                                         ORM_DRIVER_ABI_VERSION};
+                                         TURBODB_ABI_VERSION};
     uint32_t out = 0u;
     check_equal(orm_driver_check_prefix(&header, sizeof(header),
-                    ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
+                    TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
                 ORM_STATUS_OK);
     check_equal(out, ORM_DRIVER_HEADER_BYTES);
   }
 
   it("reads an unaligned header through bytes rather than a typed pointer") {
     const orm_driver_header header = {ORM_DRIVER_HEADER_BYTES,
-                                         ORM_DRIVER_ABI_VERSION};
+                                         TURBODB_ABI_VERSION};
     unsigned char *p = (unsigned char *)malloc(sizeof(header) + 1u);
     uint32_t out = 0u;
     orm_status_t status;
     check_not_null(p);
     memcpy(p + 1u, &header, sizeof(header));
     status = orm_driver_check_prefix(p + 1u, sizeof(header),
-               ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out);
+               TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out);
     free(p);
     check_equal(status, ORM_STATUS_OK);
     check_equal(out, ORM_DRIVER_HEADER_BYTES);
@@ -59,16 +59,16 @@ spec("driver prefix bounds") {
 
   it("clears the output when the input buffer is null") {
     uint32_t out = UINT32_MAX;
-    check_equal(orm_driver_check_prefix(NULL, 0u, ORM_DRIVER_ABI_VERSION,
+    check_equal(orm_driver_check_prefix(NULL, 0u, TURBODB_ABI_VERSION,
                     ORM_DRIVER_HEADER_BYTES, &out), ORM_STATUS_INVALID_ARGUMENT);
     check_equal(out, UINT32_C(0));
   }
 
   it("rejects null output without reading the input") {
     const unsigned char byte = 0u;
-    check_equal(orm_driver_check_prefix(&byte, 0u, ORM_DRIVER_ABI_VERSION,
+    check_equal(orm_driver_check_prefix(&byte, 0u, TURBODB_ABI_VERSION,
                     ORM_DRIVER_HEADER_BYTES, NULL), ORM_STATUS_INVALID_ARGUMENT);
-    check_equal(orm_driver_check_prefix(NULL, 0u, ORM_DRIVER_ABI_VERSION,
+    check_equal(orm_driver_check_prefix(NULL, 0u, TURBODB_ABI_VERSION,
                     ORM_DRIVER_HEADER_BYTES, NULL), ORM_STATUS_INVALID_ARGUMENT);
   }
 
@@ -76,7 +76,7 @@ spec("driver prefix bounds") {
     const unsigned char byte = 0u;
     for (uint32_t n = 0u; n < ORM_DRIVER_HEADER_BYTES; ++n) {
       uint32_t out = UINT32_MAX;
-      check_equal(orm_driver_check_prefix(&byte, 0u, ORM_DRIVER_ABI_VERSION,
+      check_equal(orm_driver_check_prefix(&byte, 0u, TURBODB_ABI_VERSION,
                                           n, &out), ORM_STATUS_INVALID_ARGUMENT);
       check_equal(out, UINT32_C(0));
     }
@@ -84,10 +84,10 @@ spec("driver prefix bounds") {
 
   it("rejects self-reported sizes below the required prefix") {
     for (uint32_t n = 0u; n < ORM_DRIVER_HEADER_BYTES; ++n) {
-      const orm_driver_header header = {n, ORM_DRIVER_ABI_VERSION};
+      const orm_driver_header header = {n, TURBODB_ABI_VERSION};
       uint32_t out = UINT32_MAX;
       check_equal(orm_driver_check_prefix(&header, sizeof(header),
-                      ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
+                      TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
                   ORM_STATUS_ABI_MISMATCH);
       check_equal(out, UINT32_C(0));
     }
@@ -95,10 +95,10 @@ spec("driver prefix bounds") {
 
   it("rejects a caller-required suffix absent from the descriptor") {
     const orm_driver_header header = {ORM_DRIVER_HEADER_BYTES,
-                                         ORM_DRIVER_ABI_VERSION};
+                                         TURBODB_ABI_VERSION};
     uint32_t out = UINT32_MAX;
     check_equal(orm_driver_check_prefix(&header, sizeof(header),
-                    ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES + 1u, &out),
+                    TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES + 1u, &out),
                 ORM_STATUS_ABI_MISMATCH);
     check_equal(out, UINT32_C(0));
   }
@@ -106,22 +106,22 @@ spec("driver prefix bounds") {
   it("rejects self-reported size beyond the actual readable span") {
     const uint32_t sizes[] = {ORM_DRIVER_HEADER_BYTES + 1u, UINT32_MAX};
     for (size_t i = 0u; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
-      const orm_driver_header header = {sizes[i], ORM_DRIVER_ABI_VERSION};
+      const orm_driver_header header = {sizes[i], TURBODB_ABI_VERSION};
       uint32_t out = UINT32_MAX;
       check_equal(orm_driver_check_prefix(&header, sizeof(header),
-                      ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
+                      TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
                   ORM_STATUS_ABI_MISMATCH);
       check_equal(out, UINT32_C(0));
     }
   }
 
   it("rejects incompatible versions and clears stale output") {
-    const uint32_t versions[] = {0u, ORM_DRIVER_ABI_VERSION + 1u, UINT32_MAX};
+    const uint32_t versions[] = {0u, TURBODB_ABI_VERSION + 1u, UINT32_MAX};
     for (size_t i = 0u; i < sizeof(versions) / sizeof(versions[0]); ++i) {
       const orm_driver_header header = {ORM_DRIVER_HEADER_BYTES, versions[i]};
       uint32_t out = UINT32_MAX;
       check_equal(orm_driver_check_prefix(&header, sizeof(header),
-                      ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
+                      TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
                   ORM_STATUS_ABI_MISMATCH);
       check_equal(out, UINT32_C(0));
     }
@@ -137,18 +137,18 @@ spec("driver prefix bounds") {
 
   it("accepts uninterpreted tail bytes but reports only declared size") {
     unsigned char buffer[16];
-    orm_driver_header header = {sizeof(buffer), ORM_DRIVER_ABI_VERSION};
+    orm_driver_header header = {sizeof(buffer), TURBODB_ABI_VERSION};
     uint32_t out = 0u;
     memset(buffer, 0xff, sizeof(buffer));
     memcpy(buffer, &header, sizeof(header));
     check_equal(orm_driver_check_prefix(buffer, sizeof(buffer),
-                    ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
+                    TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
                 ORM_STATUS_OK);
     check_equal(out, (uint32_t)sizeof(buffer));
     header.struct_size = ORM_DRIVER_HEADER_BYTES;
     memcpy(buffer, &header, sizeof(header));
     check_equal(orm_driver_check_prefix(buffer, sizeof(buffer),
-                    ORM_DRIVER_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
+                    TURBODB_ABI_VERSION, ORM_DRIVER_HEADER_BYTES, &out),
                 ORM_STATUS_OK);
     check_equal(out, ORM_DRIVER_HEADER_BYTES);
   }
@@ -157,13 +157,13 @@ spec("driver prefix bounds") {
     const uint32_t sizes[] = {ORM_DRIVER_DESCRIPTOR_MAX_BYTES,
                              ORM_DRIVER_DESCRIPTOR_MAX_BYTES + 1u};
     for (size_t i = 0u; i < sizeof(sizes) / sizeof(sizes[0]); ++i) {
-      const orm_driver_header header = {sizes[i], ORM_DRIVER_ABI_VERSION};
+      const orm_driver_header header = {sizes[i], TURBODB_ABI_VERSION};
       unsigned char *buffer = (unsigned char *)calloc(sizes[i], 1u);
       uint32_t out = UINT32_MAX;
       orm_status_t status;
       check_not_null(buffer);
       memcpy(buffer, &header, sizeof(header));
-      status = orm_driver_check_prefix(buffer, sizes[i], ORM_DRIVER_ABI_VERSION,
+      status = orm_driver_check_prefix(buffer, sizes[i], TURBODB_ABI_VERSION,
                                        ORM_DRIVER_HEADER_BYTES, &out);
       free(buffer);
       check_equal(status, i == 0u ? ORM_STATUS_OK : ORM_STATUS_LIMIT_EXCEEDED);

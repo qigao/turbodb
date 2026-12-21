@@ -188,12 +188,12 @@ void runtime_drop_extension(orm_runtime_t *runtime) {
 static orm_status_t runtime_validate_config(
     const orm_runtime_config_t *config, orm_error_t *error) {
   if (config == NULL || config->struct_size < sizeof(*config) ||
-      config->abi_version != ORM_RUNTIME_ABI_VERSION ||
+      config->abi_version != TURBODB_ABI_VERSION ||
       config->max_drivers == 0u || config->max_connections == 0u ||
       config->max_pending_operations == 0u ||
       config->max_module_path_bytes == 0u || config->max_control_bytes == 0u ||
       config->execution.struct_size < sizeof(config->execution) ||
-      config->execution.abi_version != ORM_RUNTIME_ABI_VERSION)
+      config->execution.abi_version != TURBODB_ABI_VERSION)
     return runtime_result(error, ORM_STATUS_INVALID_ARGUMENT,
                           "invalid runtime configuration");
   if (config->execution.execution_model != ORM_DRIVER_EXEC_CALLER_BLOCKING ||
@@ -209,7 +209,7 @@ void ORM_C_CALL orm_runtime_config_init(orm_runtime_config_t *config) {
     return;
   memset(config, 0, sizeof(*config));
   config->struct_size = (uint32_t)sizeof(*config);
-  config->abi_version = ORM_RUNTIME_ABI_VERSION;
+  config->abi_version = TURBODB_ABI_VERSION;
   config->max_drivers = ORM_RUNTIME_DEFAULT_MAX_DRIVERS;
   config->max_aliases_per_driver =
       ORM_RUNTIME_DEFAULT_MAX_ALIASES_PER_DRIVER;
@@ -221,7 +221,7 @@ void ORM_C_CALL orm_runtime_config_init(orm_runtime_config_t *config) {
   config->max_control_bytes = ORM_RUNTIME_DEFAULT_MAX_CONTROL_BYTES;
   config->execution.struct_size =
       (uint32_t)sizeof(config->execution);
-  config->execution.abi_version = ORM_RUNTIME_ABI_VERSION;
+  config->execution.abi_version = TURBODB_ABI_VERSION;
   config->execution.execution_model = ORM_DRIVER_EXEC_CALLER_BLOCKING;
 }
 

@@ -6,7 +6,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define RACE_HEADER(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define RACE_HEADER(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 #define RACE_TABLE(p) {(p), (uint32_t)sizeof(*(p)), 0u}
 #define RACE_TIMEOUT_MS UINT64_C(5000)
 
@@ -204,7 +204,7 @@ static TurboDb_Driver driver = {
 static const cmeta_plugin_export exports[] = {{
     .struct_size = CMETA_PLUGIN_EXPORT_SIZE,
     .kind = CMETA_PLUGIN_EXPORT_INTERFACE,
-    .contract_version = ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+    .contract_version = TURBODB_ABI_VERSION,
     .capabilities = 0u,
     .export_id = ORM_DRIVER_PLUGIN_EXPORT_ID,
     .contract_id = ORM_DRIVER_INTERFACE_CONTRACT_ID,

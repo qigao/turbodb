@@ -4,7 +4,7 @@
 #include "orm_internal.h"
 #include <orm_driver_plan.h>
 
-/* Internal candidate adapter, not an ABI 4 export. The caller owns an
+/* Internal plan adapter. The caller owns an
  * initialized plan and keeps it frozen and alive until every returned byte
  * view has been consumed. This function acquires no #28 execution lease.
  *

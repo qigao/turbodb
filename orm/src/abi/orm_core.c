@@ -9,7 +9,7 @@
 static bool orm_backend_valid(const orm_backend *backend) {
   return backend != NULL && backend->ops != NULL && backend->context != NULL &&
          backend->ops->struct_size >= sizeof(*backend->ops) &&
-         backend->ops->abi_version == ORM_BACKEND_OPS_ABI_VERSION &&
+         backend->ops->abi_version == TURBODB_ABI_VERSION &&
          backend->ops->destroy != NULL && backend->ops->open_cursor != NULL &&
          backend->ops->execute_command != NULL &&
          backend->ops->begin_transaction != NULL;
@@ -19,7 +19,7 @@ static bool orm_transaction_backend_valid(
     const orm_transaction_backend *backend) {
   return backend != NULL && backend->ops != NULL && backend->context != NULL &&
          backend->ops->struct_size >= sizeof(*backend->ops) &&
-         backend->ops->abi_version == ORM_TRANSACTION_BACKEND_OPS_ABI_VERSION &&
+         backend->ops->abi_version == TURBODB_ABI_VERSION &&
          backend->ops->destroy != NULL && backend->ops->open_cursor != NULL &&
          backend->ops->execute_command != NULL && backend->ops->commit != NULL &&
          backend->ops->rollback != NULL;
@@ -687,7 +687,7 @@ static orm_status_t orm_limits_from_config(const orm_config_t *config,
                                            orm_error_t *error) {
   if (config == NULL || limits == NULL ||
       config->struct_size != sizeof(*config) ||
-      config->abi_version != ORM_C_ABI_VERSION) {
+      config->abi_version != TURBODB_ABI_VERSION) {
     orm_error_set(error, ORM_STATUS_ABI_MISMATCH,
                   "ORM configuration ABI does not match this build");
     return ORM_STATUS_ABI_MISMATCH;
@@ -1020,7 +1020,7 @@ static void orm_lazy_command_destroy(void *context) {
 }
 
 static const orm_command_driver_ops orm_lazy_command_ops = {
-    sizeof(orm_command_driver_ops), ORM_COMMAND_DRIVER_OPS_ABI_VERSION,
+    sizeof(orm_command_driver_ops), TURBODB_ABI_VERSION,
     orm_lazy_command_execute, orm_lazy_command_destroy};
 
 /* Inspect the admitted query so C and C++ mutations share one filter list.
@@ -1121,7 +1121,7 @@ static orm_status_t orm_open_rows(
 #endif
   if (query == NULL || query->connection == NULL || config == NULL ||
       config->struct_size != sizeof(*config) ||
-      config->abi_version != ORM_C_ABI_VERSION || config->row_shape == NULL ||
+      config->abi_version != TURBODB_ABI_VERSION || config->row_shape == NULL ||
       out_publisher == NULL || cflow_publisher_valid(out_publisher)) {
     orm_error_set(error, out_publisher != NULL && cflow_publisher_valid(out_publisher)
                              ? ORM_STATUS_INVALID_STATE
@@ -1477,7 +1477,7 @@ orm_status_t ORM_C_CALL orm_query_execute_in_transaction(orm_query_t *query,
   return orm_execute_materialized(query, transaction, out_result, error);
 }
 
-uint32_t ORM_C_CALL orm_c_abi_version(void) { return ORM_C_ABI_VERSION; }
+uint32_t ORM_C_CALL orm_c_abi_version(void) { return TURBODB_ABI_VERSION; }
 
 const char *ORM_C_CALL orm_status_message(orm_status_t status) {
   switch (status) {
@@ -1522,7 +1522,7 @@ void ORM_C_CALL orm_config(orm_config_t *config) {
     return;
   memset(config, 0, sizeof(*config));
   config->struct_size = sizeof(*config);
-  config->abi_version = ORM_C_ABI_VERSION;
+  config->abi_version = TURBODB_ABI_VERSION;
   config->max_parameters = ORM_C_DEFAULT_MAX_PARAMETERS;
   config->max_columns = ORM_C_DEFAULT_MAX_COLUMNS;
   config->max_predicates = ORM_C_DEFAULT_MAX_PREDICATES;
@@ -1539,7 +1539,7 @@ void ORM_C_CALL orm_flow_config(orm_flow_config_t *config,
     return;
   memset(config, 0, sizeof(*config));
   config->struct_size = sizeof(*config);
-  config->abi_version = ORM_C_ABI_VERSION;
+  config->abi_version = TURBODB_ABI_VERSION;
   config->row_shape = row_shape;
   config->scratch_bytes = ORM_C_DEFAULT_FLOW_SCRATCH_BYTES;
   config->max_depth = ORM_C_DEFAULT_FLOW_MAX_DEPTH;
@@ -1555,7 +1555,7 @@ void ORM_C_CALL orm_object_flow_config(
   if (config == NULL) return;
   memset(config, 0, sizeof(*config));
   config->struct_size = sizeof(*config);
-  config->abi_version = ORM_C_ABI_VERSION;
+  config->abi_version = TURBODB_ABI_VERSION;
   config->row_shape = row_shape;
   config->message_plan = message_plan;
   if (factory != NULL) config->factory = *factory;
@@ -2073,7 +2073,7 @@ static orm_status_t orm_query_set_offset_unlocked(orm_query_t *query,
 }
 
 /* Locked wrapper around the existing plan mutations. This contains no native
- * backend callback; the installed ABI 4 build keeps its original admission. */
+ * backend callback; the installed build keeps its original admission. */
 #if defined(ORM_NATIVE_OWNER_CANDIDATE)
 #define ORM_MUTATION_RETURN(query_, error_, expression_) do { \
   if ((query_) == NULL) return (expression_); \
@@ -2230,11 +2230,11 @@ orm_status_t ORM_C_CALL orm_query_open_object_flow(
 
   if (config == NULL ||
       config->struct_size != sizeof(*config) ||
-      config->abi_version != ORM_C_ABI_VERSION ||
+      config->abi_version != TURBODB_ABI_VERSION ||
       config->row_shape == NULL ||
       config->message_plan == NULL ||
       config->factory.struct_size < sizeof(config->factory) ||
-      config->factory.abi_version != ORM_C_ABI_VERSION ||
+      config->factory.abi_version != TURBODB_ABI_VERSION ||
       config->factory.output_type == NULL ||
       config->factory.create == NULL ||
       config->factory.destroy == NULL) {
@@ -2246,7 +2246,7 @@ orm_status_t ORM_C_CALL orm_query_open_object_flow(
 
   memset(&flow, 0, sizeof(flow));
   flow.struct_size = sizeof(flow);
-  flow.abi_version = ORM_C_ABI_VERSION;
+  flow.abi_version = TURBODB_ABI_VERSION;
   flow.row_shape = config->row_shape;
   flow.scratch_bytes = config->scratch_bytes;
   flow.max_depth = config->max_depth;

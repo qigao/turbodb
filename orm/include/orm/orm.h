@@ -38,7 +38,6 @@
 extern "C" {
 #endif
 
-#define ORM_C_ABI_VERSION UINT32_C(4)
 #define ORM_C_ERROR_MESSAGE_CAPACITY TURBODB_ERROR_MESSAGE_CAPACITY
 #define ORM_C_DEFAULT_MAX_PARAMETERS TURBODB_DEFAULT_MAX_PARAMETERS
 #define ORM_C_DEFAULT_MAX_COLUMNS TURBODB_DEFAULT_MAX_COLUMNS
@@ -287,7 +286,7 @@ typedef struct orm_command_result {
 } orm_command_result_t;
 
 #define ORM_COMMAND_RESULT_INIT \
-  { sizeof(orm_command_result_t), ORM_C_ABI_VERSION, 0u }
+  { sizeof(orm_command_result_t), TURBODB_ABI_VERSION, 0u }
 
 typedef int32_t orm_metadata_kind_t;
 enum {

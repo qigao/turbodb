@@ -9,8 +9,6 @@
 extern "C" {
 #endif
 
-#define ORM_DRIVER_STORAGE_ABI_VERSION UINT32_C(1)
-
 /*
  * Provider-neutral local durability capabilities.
  *
@@ -56,7 +54,7 @@ typedef struct orm_driver_storage_capabilities {
 #define ORM_DRIVER_STORAGE_CAPABILITIES_NONE_INIT                              \
   {                                                                            \
     { (uint32_t)sizeof(orm_driver_storage_capabilities),                       \
-      ORM_DRIVER_STORAGE_ABI_VERSION },                                         \
+      TURBODB_ABI_VERSION },                                                    \
     UINT64_C(0), UINT64_C(0), UINT64_C(0), UINT64_C(0),                        \
     UINT64_C(0), UINT64_C(0)                                                    \
   }
@@ -66,7 +64,7 @@ static inline int orm_driver_storage_capabilities_valid(
   uint64_t caps;
   if (storage == NULL ||
       storage->header.struct_size < sizeof(*storage) ||
-      storage->header.abi_version != ORM_DRIVER_STORAGE_ABI_VERSION)
+      storage->header.abi_version != TURBODB_ABI_VERSION)
     return 0;
 
   caps = storage->capabilities;

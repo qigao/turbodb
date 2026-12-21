@@ -6,7 +6,8 @@
 #include <string.h>
 #include <core/tstr.h>
 
-#define TURBODB_TYPES_ABI_VERSION UINT32_C(1)
+/* Bump for incompatible changes to any TurboDB ORM host or plugin boundary. */
+#define TURBODB_ABI_VERSION UINT32_C(1)
 
 /* Shared immutable DTOs. Historical ORM struct tags intentionally remain for
  * source compatibility; this header has no ORM runtime or flow dependency.

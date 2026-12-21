@@ -55,7 +55,7 @@ orm_status_t ORM_DRIVER_CALL orm_driver_check_bytes(orm_driver_bytes value,
 static orm_status_t driver_copy_prefix(const void *source, uint32_t bytes,
     uint32_t required, void *out, uint32_t *declared) {
   orm_status_t status = orm_driver_check_prefix(source, bytes,
-      ORM_DRIVER_ABI_VERSION, required, declared);
+      TURBODB_ABI_VERSION, required, declared);
   if (status != ORM_STATUS_OK)
     return status;
   memcpy(out, source, required);

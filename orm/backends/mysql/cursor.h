@@ -13,10 +13,6 @@
 extern "C" {
 #endif
 
-enum {
-  MYSQL_CURSOR_CONFIG_ABI_VERSION = 1u
-};
-
 typedef struct mysql_cursor_config_t {
   size_t struct_size;
   uint32_t abi_version;
@@ -31,7 +27,7 @@ typedef struct mysql_cursor_config_t {
 
 #define MYSQL_CURSOR_CONFIG_INIT(max_rows_, max_result_bytes_, max_columns_, \
                                  max_metadata_bytes_, max_row_bytes_)       \
-  { sizeof(mysql_cursor_config_t), MYSQL_CURSOR_CONFIG_ABI_VERSION,          \
+  { sizeof(mysql_cursor_config_t), TURBODB_ABI_VERSION,                      \
     (max_rows_), (max_result_bytes_), (max_columns_),                        \
     (max_metadata_bytes_), (max_row_bytes_), NULL }
 

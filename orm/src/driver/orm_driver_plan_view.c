@@ -2,7 +2,7 @@
 
 #include <string.h>
 
-#define VIEW_HEADER(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define VIEW_HEADER(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 #define VIEW_TABLE(p) {(p), (uint32_t)sizeof(*(p)), 0u}
 
 _Static_assert(sizeof(size_t) <= sizeof(uint64_t),
@@ -22,7 +22,7 @@ static orm_status_t view_output_begin(void *out, size_t known_bytes) {
   /* The caller guarantees readable header storage even for an invalid header.
    * Do not trust struct_size as permission to read or clear an unknown tail. */
   memcpy(&header, out, sizeof(header));
-  if (header.abi_version != ORM_DRIVER_ABI_VERSION ||
+  if (header.abi_version != TURBODB_ABI_VERSION ||
       header.struct_size < known_bytes)
     return ORM_STATUS_ABI_MISMATCH;
   if (header.struct_size > ORM_DRIVER_DESCRIPTOR_MAX_BYTES)

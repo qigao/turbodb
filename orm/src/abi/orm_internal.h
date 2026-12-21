@@ -17,11 +17,6 @@
 #include "orm_owner.h"
 #endif
 
-enum {
-  ORM_BACKEND_OPS_ABI_VERSION = 1u,
-  ORM_TRANSACTION_BACKEND_OPS_ABI_VERSION = 1u
-};
-
 typedef enum orm_query_kind {
   ORM_QUERY_SELECT = 0,
   ORM_QUERY_INSERT,

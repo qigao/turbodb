@@ -7,8 +7,6 @@
 extern "C" {
 #endif
 
-enum { ORM_COMMAND_DRIVER_OPS_ABI_VERSION = 1u };
-
 typedef struct orm_command_driver_result {
   orm_status_t status;
   uint64_t affected_rows;

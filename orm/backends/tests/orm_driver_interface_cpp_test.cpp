@@ -33,8 +33,8 @@ static_assert(
         decltype(static_cast<TurboDb_Driver_vtable *>(nullptr)->storage_capabilities),
         driver_storage_capabilities_type>::value,
     "reflected storage-capability dispatch must preserve the Driver C ABI");
-static_assert(ORM_DRIVER_INTERFACE_CONTRACT_VERSION == 5u,
-              "Driver contract version drift");
+static_assert(TURBODB_ABI_VERSION == 1u,
+              "TurboDB ABI version drift");
 
 int main() {
   const cmeta_interface_desc *desc = TurboDb_Driver_interface();

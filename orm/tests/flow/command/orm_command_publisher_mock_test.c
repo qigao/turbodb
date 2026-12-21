@@ -29,7 +29,7 @@ static orm_command_driver_result execute_result(void *context) {
 }
 
 static const orm_command_driver_ops command_ops = {
-    sizeof(orm_command_driver_ops), ORM_COMMAND_DRIVER_OPS_ABI_VERSION,
+    sizeof(orm_command_driver_ops), TURBODB_ABI_VERSION,
     execute_result, command_destroy};
 
 spec("ORM command Publisher") {
@@ -149,7 +149,7 @@ spec("ORM command Publisher") {
   it("rejects incompatible driver ABI without transferring ownership") {
     cflow_publisher rejected = {0};
     orm_command_driver_ops invalid_ops = command_ops;
-    invalid_ops.abi_version = ORM_COMMAND_DRIVER_OPS_ABI_VERSION + 1u;
+    invalid_ops.abi_version = TURBODB_ABI_VERSION + 1u;
     orm_command_driver candidate = {&invalid_ops, &native_result};
     check_equal(orm_command_publisher_init(&rejected, &candidate, &error), ORM_STATUS_INVALID_ARGUMENT);
     check_false(cflow_publisher_valid(&rejected));

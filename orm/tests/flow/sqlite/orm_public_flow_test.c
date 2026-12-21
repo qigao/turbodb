@@ -548,7 +548,7 @@ spec("ORM public reactive flow") {
     DataBindMessagePlan *plan = NULL;
     orm_public_object_factory_state factory_state = {0};
     orm_object_row_factory_t factory = {
-        sizeof(orm_object_row_factory_t), ORM_C_ABI_VERSION,
+        sizeof(orm_object_row_factory_t), TURBODB_ABI_VERSION,
         &orm_public_object_carrier_type, &factory_state,
         orm_public_object_create, orm_public_object_destroy};
     orm_object_flow_config_t flow_config;

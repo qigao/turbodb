@@ -294,7 +294,7 @@ static orm_status_t mysql_cursor_column_count(
 
 static const orm_row_cursor_ops mysql_cursor_ops = {
     sizeof(orm_row_cursor_ops),
-    ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    TURBODB_ABI_VERSION,
     "drivers/mysql",
     mysql_cursor_next,
     mysql_cursor_cancel,
@@ -308,7 +308,7 @@ orm_status_t mysql_cursor_start_async(orm_row_cursor *out,
     orm_error_t *error) {
   if (out == NULL || out->ops != NULL || out->context != NULL || source == NULL || source->context == NULL ||
       config == NULL || config->struct_size < sizeof(*config) ||
-      config->abi_version != MYSQL_CURSOR_CONFIG_ABI_VERSION ||
+      config->abi_version != TURBODB_ABI_VERSION ||
       async_config == NULL || config->max_columns == 0u ||
       config->max_row_bytes == 0u || config->max_metadata_bytes == 0u ||
       config->max_row_bytes > config->max_result_bytes ||
@@ -349,7 +349,7 @@ orm_status_t mysql_cursor_start(
       !mysql_cursor_source_valid(source) ||
       config == NULL ||
       config->struct_size < sizeof(*config) ||
-      config->abi_version != MYSQL_CURSOR_CONFIG_ABI_VERSION ||
+      config->abi_version != TURBODB_ABI_VERSION ||
       config->max_result_rows == 0u ||
       config->max_result_bytes == 0u ||
       config->max_columns == 0u ||

@@ -2136,15 +2136,36 @@ reverting and rebuilding the whole host/module deployment; do not mix epochs.
 This cutover uses the existing loader and ownership architecture, avoiding a
 second layout adapter or an alternate SDK lookup. Validate it with the C/C++
 interface, real-module admission, registry race and database plugin tests.
-The separate ORM Driver DTO ABI and database contract versions below retain
-their own meanings; Plugin epoch numbers do not renumber those DTOs.
 
-The ORM driver boundary accepts only **Driver ABI 3** and **`TurboDb.Driver`
-contract 5**. Rebuild and deploy the core and all drivers together. Older
-plugins fail admission with `ORM_STATUS_ABI_MISMATCH`, including for queries
-without sorting. The application C ABI remains 4. `orm_driver_connection_ops`
-must contain the complete operation table, including a nullable
-`open_async_cursor` callback.
+#### Unified ORM ABI
+
+The reissued 0.1.18 SDK defines **`TURBODB_ABI_VERSION` as 1** in
+[`<turbodb/types.h>`](types.h). Use this value for ORM application and
+runtime configuration, driver operation tables, storage capabilities, the
+`TurboDb.Driver` contract and the SQLite maintenance extension. CMeta
+Plugin admission and the separate dbtools schema interface keep their own
+versions. Compare the loaded core with the headers before creating objects.
+
+```c
+if (orm_c_abi_version() != TURBODB_ABI_VERSION)
+    return ORM_STATUS_ABI_MISMATCH;
+```
+
+The original 0.1.18 artifacts used application ABI 4, driver ABI 3 and
+driver contract 5. Tracking these independently allowed partial upgrades,
+but TurboDB ships one tested set of headers, core and plugins. A breaking
+change at any ORM boundary now requires a single version bump and a
+coordinated rebuild. Replace the former ORM version macros with
+`TURBODB_ABI_VERSION`. Keep the actual structure sizes and the complete
+`orm_driver_connection_ops` table, including the nullable `open_async_cursor`
+callback. The loader still checks the reflected CMeta interface, so a
+historical single-method driver with contract number 1 also fails admission.
+An incompatible driver contract or interface returns `ORM_STATUS_ABI_MISMATCH`.
+
+Discard cached archives of the original 0.1.18 release and verify the
+replacement manifest and SHA-256 digests. Rebuild the application, core
+and all plugins together. To roll back, restore the entire previous SDK
+and matching binaries. Database contents are unaffected.
 
 #### Driver type names after 0.1.17
 
@@ -2160,8 +2181,8 @@ This is a source change for driver authors. Structure layouts, calling
 conventions and CMeta identity atoms are unchanged. Reflection displays
 the new C type names. Use the ABI and contract constants for validation.
 The ABI checks the structures exchanged with the host, while the contract
-identifies the interface published by a plugin. A spelling change requires
-no new version of either. Rebuild any C++ code that exposes the renamed
+identifies the interface published by a plugin. Both use the same version.
+Rebuild any C++ code that exposes the renamed
 types in its own signatures. To roll back, restore the previous source and
 SDK together. Application queries and stored data need no migration.
 
@@ -2296,7 +2317,7 @@ orm_runtime_config_init(&runtime_config);
 orm_runtime_create(&runtime_config, &runtime, &error);
 
 load.struct_size = sizeof(load);
-load.abi_version = ORM_RUNTIME_ABI_VERSION;
+load.abi_version = TURBODB_ABI_VERSION;
 load.module_path = VSTR_LIT("/absolute/path/to/turbodb_driver_sqlite");
 load.expected_driver_id = VSTR_LIT("sqlite");
 orm_runtime_load_driver(runtime, &load, &error);

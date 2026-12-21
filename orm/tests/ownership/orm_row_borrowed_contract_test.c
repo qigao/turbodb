@@ -72,7 +72,7 @@ static void borrowed_destroy(void *context) {
   state->payload = NULL;
 }
 static const orm_row_cursor_ops borrowed_cursor_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION, "borrowed-contract",
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION, "borrowed-contract",
     borrowed_next, borrowed_cancel, borrowed_destroy, borrowed_configure, NULL};
 
 static void require_stable_owned(cmeta_data_kind kind) {

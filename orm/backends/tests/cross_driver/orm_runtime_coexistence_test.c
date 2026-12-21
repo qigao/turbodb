@@ -112,7 +112,7 @@ spec("runtime driver coexistence") {
       check_not_null(path);
       orm_driver_load_config_t load = {0};
       load.struct_size = sizeof(load);
-      load.abi_version = ORM_RUNTIME_ABI_VERSION;
+      load.abi_version = TURBODB_ABI_VERSION;
       load.module_path = orm_view(path);
       load.expected_driver_id = orm_view(driver_ids[i]);
       check_equal(orm_runtime_load_driver(runtime, &load, &error), ORM_STATUS_OK);

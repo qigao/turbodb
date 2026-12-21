@@ -229,12 +229,12 @@ static void orm_flow_test_cursor_destroy(void *context) {
 }
 
 static const orm_row_cursor_ops orm_flow_test_cursor_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION,
     "flow-test", orm_flow_test_cursor_next,
     orm_flow_test_cursor_cancel, orm_flow_test_cursor_destroy, NULL, NULL};
 
 static const orm_row_cursor_ops orm_flow_test_partial_cursor_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION,
     "partial-flow-test", NULL, orm_flow_test_cursor_cancel,
     orm_flow_test_cursor_destroy, NULL, NULL};
 
@@ -481,7 +481,7 @@ spec("ORM DataBind CFlow publisher") {
         .ops = &orm_flow_test_cursor_ops, .context = &cursor_state};
     orm_flow_dynamic_factory_state factory_state = {0};
     orm_object_row_factory_t factory = {
-        sizeof(orm_object_row_factory_t), ORM_C_ABI_VERSION,
+        sizeof(orm_object_row_factory_t), TURBODB_ABI_VERSION,
         &orm_flow_dynamic_carrier_type, &factory_state,
         orm_flow_dynamic_create, orm_flow_dynamic_destroy};
     DataBind *codec = NULL;
@@ -552,7 +552,7 @@ spec("ORM DataBind CFlow publisher") {
         .ops = &orm_flow_test_cursor_ops, .context = &cursor_state};
     orm_flow_dynamic_factory_state factory_state = {0};
     orm_object_row_factory_t factory = {
-        sizeof(orm_object_row_factory_t), ORM_C_ABI_VERSION,
+        sizeof(orm_object_row_factory_t), TURBODB_ABI_VERSION,
         &orm_flow_dynamic_carrier_type, &factory_state,
         orm_flow_dynamic_create, orm_flow_dynamic_destroy};
     DataBind *codec = NULL;
@@ -604,7 +604,7 @@ spec("ORM DataBind CFlow publisher") {
         .ops = &orm_flow_test_cursor_ops, .context = &done_cursor_state};
     orm_flow_dynamic_factory_state factory_state = {0};
     orm_object_row_factory_t factory = {
-        sizeof(orm_object_row_factory_t), ORM_C_ABI_VERSION,
+        sizeof(orm_object_row_factory_t), TURBODB_ABI_VERSION,
         &orm_flow_dynamic_carrier_type, &factory_state,
         orm_flow_dynamic_create, orm_flow_dynamic_destroy};
     DataBind *codec = NULL;

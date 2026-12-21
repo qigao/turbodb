@@ -137,27 +137,27 @@ int main(void) {
   REQUIRE(entry.kind == CMETA_PLUGIN_EXPORT_INTERFACE);
   REQUIRE(strcmp(entry.export_id, ORM_DRIVER_PLUGIN_EXPORT_ID) == 0);
   REQUIRE(strcmp(entry.contract_id, ORM_DRIVER_INTERFACE_CONTRACT_ID) == 0);
-  REQUIRE(entry.contract_version == ORM_DRIVER_INTERFACE_CONTRACT_VERSION);
+  REQUIRE(entry.contract_version == TURBODB_ABI_VERSION);
   REQUIRE(entry.value.interface.value == &driver);
   REQUIRE(entry.value.interface.desc == local);
 
   REQUIRE(cmeta_plugin_export_require_interface(
              &entry, ORM_DRIVER_INTERFACE_CONTRACT_ID,
-             ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+             TURBODB_ABI_VERSION,
              ORM_DRIVER_CAP_SELECT, peer_a) == CMETA_PLUGIN_OK);
   REQUIRE(cmeta_plugin_export_require_interface(
              &entry, "TurboDb.NotDriver",
-             ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+             TURBODB_ABI_VERSION,
              ORM_DRIVER_CAP_SELECT, peer_a) ==
          CMETA_PLUGIN_INCOMPATIBLE_CONTRACT);
   REQUIRE(cmeta_plugin_export_require_interface(
              &entry, ORM_DRIVER_INTERFACE_CONTRACT_ID,
-             ORM_DRIVER_INTERFACE_CONTRACT_VERSION + 1u,
+             TURBODB_ABI_VERSION + 1u,
              ORM_DRIVER_CAP_SELECT, peer_a) ==
          CMETA_PLUGIN_INCOMPATIBLE_CONTRACT);
   REQUIRE(cmeta_plugin_export_require_interface(
              &entry, ORM_DRIVER_INTERFACE_CONTRACT_ID,
-             ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+             TURBODB_ABI_VERSION,
              ORM_DRIVER_CAP_DELETE, peer_a) ==
          CMETA_PLUGIN_INCOMPATIBLE_CONTRACT);
 
@@ -169,7 +169,7 @@ int main(void) {
   wrong_entry.value.interface.desc = &wrong_shape;
   REQUIRE(cmeta_plugin_export_require_interface(
              &wrong_entry, ORM_DRIVER_INTERFACE_CONTRACT_ID,
-             ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+             TURBODB_ABI_VERSION,
              ORM_DRIVER_CAP_SELECT, peer_a) ==
          CMETA_PLUGIN_INCOMPATIBLE_CONTRACT);
 

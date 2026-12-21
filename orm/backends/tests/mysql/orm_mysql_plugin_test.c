@@ -22,7 +22,7 @@ static orm_driver_load_config_t mysql_load(const char *id) {
   orm_driver_load_config_t load;
   memset(&load, 0, sizeof(load));
   load.struct_size = (uint32_t)sizeof(load);
-  load.abi_version = ORM_RUNTIME_ABI_VERSION;
+  load.abi_version = TURBODB_ABI_VERSION;
   load.module_path = orm_view(mysql_plugin_path());
   load.expected_driver_id = orm_view(id);
   return load;

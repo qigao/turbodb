@@ -54,7 +54,7 @@ int main(void) {
   REQUIRE(cmeta_plugin_manifest_validate(&manifest) == CMETA_PLUGIN_OK);
   REQUIRE(cmeta_plugin_export_require_interface(
               &entry, ORM_DRIVER_INTERFACE_CONTRACT_ID,
-              ORM_DRIVER_INTERFACE_CONTRACT_VERSION,
+              TURBODB_ABI_VERSION,
               ORM_DRIVER_CAP_SELECT,
               TurboDb_Driver_interface()) == CMETA_PLUGIN_OK);
   return 0;

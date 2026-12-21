@@ -131,7 +131,7 @@ static orm_status_t orm_sqlite_async_column_count(void *context,
 }
 
 static const orm_row_cursor_ops orm_sqlite_async_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION,
     "sqlite-async", orm_sqlite_async_next, orm_sqlite_async_cancel,
     orm_sqlite_async_destroy, NULL, orm_sqlite_async_column_count};
 

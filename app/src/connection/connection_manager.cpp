@@ -75,7 +75,7 @@ bool ConnectionManager::EnsureDriver(const ConnectionProfile& profile,
   } else {
     orm_driver_load_config_t load{};
     load.struct_size = static_cast<std::uint32_t>(sizeof(load));
-    load.abi_version = ORM_RUNTIME_ABI_VERSION;
+    load.abi_version = TURBODB_ABI_VERSION;
     load.module_path = View(profile.module_path);
     load.expected_driver_id = View(profile.driver_id);
     orm_error_t orm_error;
@@ -89,7 +89,7 @@ bool ConnectionManager::EnsureDriver(const ConnectionProfile& profile,
 
   *out_info = {};
   out_info->struct_size = static_cast<std::uint32_t>(sizeof(*out_info));
-  out_info->abi_version = ORM_RUNTIME_ABI_VERSION;
+  out_info->abi_version = TURBODB_ABI_VERSION;
   orm_error_t orm_error;
   orm_error_init(&orm_error);
   if (orm_runtime_driver_info(runtime_, View(profile.driver_id),

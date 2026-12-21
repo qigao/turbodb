@@ -160,7 +160,7 @@ static orm_status_t explain_cursor_columns(void *context, uint64_t *out) {
 }
 
 static const orm_row_cursor_ops explain_cursor_ops = {
-    sizeof(orm_row_cursor_ops), ORM_ROW_CURSOR_OPS_ABI_VERSION,
+    sizeof(orm_row_cursor_ops), TURBODB_ABI_VERSION,
     "execution-plan-fixture", explain_cursor_next, explain_cursor_cancel,
     explain_cursor_destroy, NULL, explain_cursor_columns};
 
@@ -254,7 +254,7 @@ static orm_status_t explain_fake_begin(
 static void explain_fake_destroy(void *context) { free(context); }
 
 static const orm_backend_ops explain_fake_ops = {
-    sizeof(orm_backend_ops), ORM_BACKEND_OPS_ABI_VERSION,
+    sizeof(orm_backend_ops), TURBODB_ABI_VERSION,
     explain_fake_destroy, explain_fake_open, explain_fake_command,
     explain_fake_begin, NULL};
 

@@ -136,7 +136,7 @@ static orm_status_t orm_postgres_live_run(const char *conninfo,
 
   memset(&load, 0, sizeof(load));
   load.struct_size = (uint32_t)sizeof(load);
-  load.abi_version = ORM_RUNTIME_ABI_VERSION;
+  load.abi_version = TURBODB_ABI_VERSION;
   load.module_path = orm_view(getenv("ORM_POSTGRESQL_PLUGIN"));
   load.expected_driver_id = orm_view("postgresql");
   status = orm_runtime_load_driver(runtime, &load, error);

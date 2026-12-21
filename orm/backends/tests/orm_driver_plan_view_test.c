@@ -14,7 +14,7 @@ static orm_error_t error;
 static orm_driver_plan_view view;
 
 static orm_driver_header test_header(size_t size) {
-  orm_driver_header header = {(uint32_t)size, ORM_DRIVER_ABI_VERSION};
+  orm_driver_header header = {(uint32_t)size, TURBODB_ABI_VERSION};
   return header;
 }
 static void init(orm_query_kind kind) {
@@ -163,7 +163,7 @@ spec("driver read-only native plan views") {
         check_equal(meta.table.size, UINT64_C(0));
       } else bytes_equal(meta.table, "app.records", sizeof("app.records")-1u);
       check_equal(view.metadata.reserved, 0u); check_equal(view.values.reserved, 0u);
-      check_equal(metadata()->header.abi_version, ORM_DRIVER_ABI_VERSION);
+      check_equal(metadata()->header.abi_version, TURBODB_ABI_VERSION);
       check_equal(values()->header.struct_size, (uint32_t)sizeof(*values()));
       orm_plan_destroy(&plan);
     }
@@ -330,7 +330,7 @@ spec("driver read-only native plan views") {
     orm_driver_predicate prefix; INIT_DTO(prefix);
     check_equal(values()->predicate_at(view.context, 0, &prefix, &error), ORM_STATUS_ABI_MISMATCH);
     orm_driver_grouped_predicate dto = {0};
-    dto.predicate.header = (orm_driver_header){sizeof(dto), ORM_DRIVER_ABI_VERSION};
+    dto.predicate.header = (orm_driver_header){sizeof(dto), TURBODB_ABI_VERSION};
     REQUIRE_OK(values()->predicate_at(view.context, 1, &dto.predicate, &error));
     check_equal(dto.predicate.reserved, 0u);
     check_equal(dto.group.join_or, 1u);

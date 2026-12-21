@@ -87,7 +87,7 @@ static int load_driver(orm_runtime_t *runtime, const char *id,
   orm_driver_load_config_t load;
   memset(&load, 0, sizeof(load));
   load.struct_size = (uint32_t)sizeof(load);
-  load.abi_version = ORM_RUNTIME_ABI_VERSION;
+  load.abi_version = TURBODB_ABI_VERSION;
   load.module_path = orm_view(path);
   load.expected_driver_id = orm_view(id);
   return orm_runtime_load_driver(runtime, &load, error) == ORM_STATUS_OK;

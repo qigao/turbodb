@@ -1130,7 +1130,7 @@ static orm_status_t orm_mysql_transaction_release(
 
 static const orm_transaction_backend_ops orm_mysql_transaction_ops = {
     sizeof(orm_transaction_backend_ops),
-    ORM_TRANSACTION_BACKEND_OPS_ABI_VERSION,
+    TURBODB_ABI_VERSION,
     orm_mysql_transaction_destroy,
     orm_mysql_transaction_open,
     orm_mysql_transaction_execute,
@@ -1268,7 +1268,7 @@ static orm_status_t orm_mysql_backend_begin(
 
 static const orm_backend_ops orm_mysql_backend_ops = {
     sizeof(orm_backend_ops),
-    ORM_BACKEND_OPS_ABI_VERSION,
+    TURBODB_ABI_VERSION,
     orm_mysql_backend_destroy,
     orm_mysql_backend_open,
     orm_mysql_backend_execute,

@@ -40,7 +40,7 @@ static orm_driver_load_config_t load_config_for(
   orm_driver_load_config_t config;
   memset(&config, 0, sizeof(config));
   config.struct_size = (uint32_t)sizeof(config);
-  config.abi_version = ORM_RUNTIME_ABI_VERSION;
+  config.abi_version = TURBODB_ABI_VERSION;
   config.module_path = orm_view(path);
   config.expected_driver_id = orm_view(id);
   return config;

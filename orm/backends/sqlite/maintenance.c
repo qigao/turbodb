@@ -96,9 +96,9 @@ static orm_status_t sqlite_maintenance_validate_request(
     return ORM_STATUS_INVALID_ARGUMENT;
   }
   if (config->struct_size < sizeof(*config) ||
-      config->abi_version != ORM_SQLITE_FILE_COPY_ABI_VERSION ||
+      config->abi_version != TURBODB_ABI_VERSION ||
       result->struct_size < sizeof(*result) ||
-      result->abi_version != ORM_SQLITE_FILE_COPY_ABI_VERSION) {
+      result->abi_version != TURBODB_ABI_VERSION) {
     orm_error_set(error, ORM_STATUS_ABI_MISMATCH,
                   "SQLite file-copy ABI does not match this build");
     return ORM_STATUS_ABI_MISMATCH;

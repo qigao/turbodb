@@ -1431,7 +1431,7 @@ int main(void) {
 
   memset(&load, 0, sizeof(load));
   load.struct_size = (uint32_t)sizeof(load);
-  load.abi_version = ORM_RUNTIME_ABI_VERSION;
+  load.abi_version = TURBODB_ABI_VERSION;
   load.module_path = orm_view(module);
   load.expected_driver_id = orm_view("drivers/mysql");
   if (fail_status(

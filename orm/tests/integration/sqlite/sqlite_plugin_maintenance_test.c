@@ -36,7 +36,7 @@ static orm_runtime_t *open_runtime(orm_error_t *error) {
 
   memset(&load, 0, sizeof(load));
   load.struct_size = (uint32_t)sizeof(load);
-  load.abi_version = ORM_RUNTIME_ABI_VERSION;
+  load.abi_version = TURBODB_ABI_VERSION;
   load.module_path = orm_view(sqlite_plugin_path());
   load.expected_driver_id = orm_view("sqlite");
   check_equal(orm_runtime_load_driver(runtime, &load, error), ORM_STATUS_OK);
@@ -161,7 +161,7 @@ spec("SQLite plugin maintenance checkpoint and restore") {
             runtime, orm_view("sqlite"),
             orm_view(ORM_SQLITE_MAINTENANCE_EXPORT_ID),
             orm_view(ORM_SQLITE_MAINTENANCE_CONTRACT_ID),
-            ORM_SQLITE_MAINTENANCE_CONTRACT_VERSION,
+            TURBODB_ABI_VERSION,
             TurboDb_SqliteMaintenance_interface(),
             &extension, &binding, &error),
         ORM_STATUS_OK);

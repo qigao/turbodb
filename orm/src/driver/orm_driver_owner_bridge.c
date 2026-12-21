@@ -1,7 +1,7 @@
 #include "orm_driver_owner_bridge.h"
 #include "../abi/orm_internal.h"
 
-#define OWNER_HEADER(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define OWNER_HEADER(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 
 static orm_status_t ORM_DRIVER_CALL owner_acquire(
     void *parent, void **out_lease, orm_error_t *error) {

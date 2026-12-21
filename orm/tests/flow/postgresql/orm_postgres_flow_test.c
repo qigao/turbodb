@@ -180,13 +180,13 @@ static int orm_postgres_test_connection_ok(void *context) {
 }
 
 static const orm_postgres_command_ops orm_postgres_test_command_ops = {
-    sizeof(orm_postgres_command_ops), ORM_POSTGRES_COMMAND_OPS_ABI_VERSION,
+    sizeof(orm_postgres_command_ops), TURBODB_ABI_VERSION,
     orm_postgres_test_send, orm_postgres_test_single_row,
     orm_postgres_test_next_result, orm_postgres_test_release_result,
     orm_postgres_test_connection_error, orm_postgres_test_connection_ok};
 
 static const orm_postgres_result_ops orm_postgres_test_result_ops = {
-    sizeof(orm_postgres_result_ops), ORM_POSTGRES_RESULT_OPS_ABI_VERSION,
+    sizeof(orm_postgres_result_ops), TURBODB_ABI_VERSION,
     orm_postgres_test_result_status, orm_postgres_test_result_rows,
     orm_postgres_test_result_columns, orm_postgres_test_column_name,
     orm_postgres_test_column_type, orm_postgres_test_is_null,

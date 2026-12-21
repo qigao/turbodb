@@ -10,10 +10,6 @@
 extern "C" {
 #endif
 
-#define ORM_POSTGRES_COMMAND_OPS_ABI_VERSION 2u
-#define ORM_POSTGRES_RESULT_OPS_ABI_VERSION 2u
-#define ORM_POSTGRES_CURSOR_CONFIG_ABI_VERSION 1u
-
 typedef enum orm_postgres_result_status {
   ORM_POSTGRES_RESULT_SINGLE_ROW = 1,
   ORM_POSTGRES_RESULT_TUPLES_DONE = 2,
@@ -84,7 +80,7 @@ typedef struct orm_postgres_cursor_config {
                                         affected_rows_, runtime_error_)     \
   {                                                                        \
     sizeof(orm_postgres_cursor_config),                                    \
-        ORM_POSTGRES_CURSOR_CONFIG_ABI_VERSION, (max_columns_),             \
+        TURBODB_ABI_VERSION, (max_columns_),                                \
         (max_result_rows_), (max_result_bytes_), (column_count_),           \
         (affected_rows_),                                                   \
         (runtime_error_), NULL, NULL                                        \

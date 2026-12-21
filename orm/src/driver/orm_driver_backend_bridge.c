@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#define BRIDGE_HEADER(T) {(uint32_t)sizeof(T), ORM_DRIVER_ABI_VERSION}
+#define BRIDGE_HEADER(T) {(uint32_t)sizeof(T), TURBODB_ABI_VERSION}
 #define BRIDGE_KNOWN_FLAGS \
   (ORM_DRIVER_PLAN_SELECT_ALL | ORM_DRIVER_PLAN_HAS_LIMIT | \
    ORM_DRIVER_PLAN_HAS_OFFSET | ORM_DRIVER_PLAN_GROUPED | \
@@ -27,7 +27,7 @@ static orm_status_t bridge_result(orm_error_t *error, orm_status_t status,
 static int bridge_header_valid(const orm_driver_header *header,
                                size_t known_bytes) {
   return header != NULL &&
-         header->abi_version == ORM_DRIVER_ABI_VERSION &&
+         header->abi_version == TURBODB_ABI_VERSION &&
          header->struct_size >= known_bytes &&
          header->struct_size <= ORM_DRIVER_DESCRIPTOR_MAX_BYTES;
 }
@@ -380,7 +380,7 @@ orm_status_t orm_driver_backend_plan_materialize(
   const bool full = metadata.header.struct_size >= sizeof(aggregate_ops);
   description->meta.header = (orm_driver_header){
       full ? sizeof(details) : extended ? sizeof(*description) : sizeof(description->meta),
-      ORM_DRIVER_ABI_VERSION};
+      TURBODB_ABI_VERSION};
   status = metadata.describe(view->context, &description->meta, error);
   if (status != ORM_STATUS_OK)
     return status;
@@ -565,7 +565,7 @@ orm_status_t orm_driver_backend_plan_materialize(
     const uint32_t bytes = arithmetic ? sizeof(dto) : sizeof(*input);
     orm_assignment owned = {0};
     if (arithmetic) dto.operation = -1;
-    input->header = (orm_driver_header){bytes, ORM_DRIVER_ABI_VERSION};
+    input->header = (orm_driver_header){bytes, TURBODB_ABI_VERSION};
     input->value.header =
         (orm_driver_header)BRIDGE_HEADER(orm_driver_value);
     status = values.assignment_at(view->context, i, input, error);
@@ -616,7 +616,7 @@ orm_status_t orm_driver_backend_plan_materialize(
     orm_driver_predicate *input = &dto.predicate;
     const uint32_t bytes = out_plan->has_groups ? sizeof(dto) : sizeof(*input);
     orm_predicate owned;
-    input->header = (orm_driver_header){bytes, ORM_DRIVER_ABI_VERSION};
+    input->header = (orm_driver_header){bytes, TURBODB_ABI_VERSION};
     input->value.header =
         (orm_driver_header)BRIDGE_HEADER(orm_driver_value);
     memset(&owned, 0, sizeof(owned));
@@ -731,7 +731,7 @@ typedef struct bridge_transaction {
 static int bridge_backend_valid(const orm_backend *backend) {
   return backend != NULL && backend->context != NULL &&
          backend->ops != NULL &&
-         backend->ops->abi_version == ORM_BACKEND_OPS_ABI_VERSION &&
+         backend->ops->abi_version == TURBODB_ABI_VERSION &&
          backend->ops->struct_size >= sizeof(*backend->ops) &&
          backend->ops->destroy != NULL &&
          backend->ops->open_cursor != NULL &&
@@ -742,7 +742,7 @@ static int bridge_backend_valid(const orm_backend *backend) {
 static int bridge_row_cursor_valid(const orm_row_cursor *cursor) {
   return cursor != NULL && cursor->context != NULL &&
          cursor->ops != NULL &&
-         cursor->ops->abi_version == ORM_ROW_CURSOR_OPS_ABI_VERSION &&
+         cursor->ops->abi_version == TURBODB_ABI_VERSION &&
          cursor->ops->struct_size >= sizeof(*cursor->ops) &&
          cursor->ops->next != NULL &&
          cursor->ops->cancel != NULL &&
@@ -754,7 +754,7 @@ static int bridge_transaction_valid(
   return transaction != NULL && transaction->context != NULL &&
          transaction->ops != NULL &&
          transaction->ops->abi_version ==
-             ORM_TRANSACTION_BACKEND_OPS_ABI_VERSION &&
+             TURBODB_ABI_VERSION &&
          transaction->ops->struct_size >= sizeof(*transaction->ops) &&
          transaction->ops->destroy != NULL &&
          transaction->ops->open_cursor != NULL &&
